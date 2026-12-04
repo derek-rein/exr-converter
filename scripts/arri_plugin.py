@@ -42,7 +42,7 @@ REQUIRED = ROOT / "build" / "arri-required"
 STRIP_PATHS = ROOT / "build" / "arri-strip-paths.txt"
 TOKEN_ENV = "ARRI_SDK_READ_TOKEN"
 FEED_REPO = "derek-rein/arri-sdk-private"
-IMAGE_SDK_VERSION = "9.2.0"
+IMAGE_SDK_VERSION = "9.2.1"
 
 
 def _token() -> str:
