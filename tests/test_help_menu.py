@@ -8,13 +8,17 @@ from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtWidgets import QApplication, QMenu
 
 import src.rc_resources  # noqa: F401 — register :/style.qss
-from src.core.constants import DOCS_URL
+from src.core.constants import DOCS_URL, UPDATES_URL
 from src.gui.window import MainWindow
 from src.services.app_settings import make_ini_settings, set_app_settings
 
 
 def test_docs_url():
     assert DOCS_URL == "https://vfx.systems/docs/exr-converter"
+
+
+def test_updates_url():
+    assert UPDATES_URL == "https://vfx.systems/exr-converter#download"
 
 
 def test_help_menu_has_documentation(qapp: QApplication, tmp_path) -> None:

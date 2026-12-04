@@ -612,8 +612,15 @@ class SequencePlayer(QWidget):
         if self._gpu_plane is not None:
             try:
                 self._gpu_plane.set_overlay_rgba(None)
+                self._gpu_plane.set_working_image(None)
             except Exception:
                 pass
+        if self._preview_pixmap_item is not None:
+            try:
+                self._preview._scene.removeItem(self._preview_pixmap_item)
+            except RuntimeError:
+                pass
+            self._preview_pixmap_item = None
 
     def shutdown(self) -> None:
         """Stop prefetch workers and release playback resources.
@@ -770,7 +777,7 @@ class SequencePlayer(QWidget):
         if not self._proxy_preview or self._prefetch is None or self._proxy_target is not None:
             return
         self._prefetch.set_paused(True)
-        QTimer.singleShot(0, self._retry_proxy_size)
+        QTimer.singleShot(0, self, self._retry_proxy_size)
 
     def _retry_proxy_size(self) -> None:
         if not self._proxy_preview or self._prefetch is None:
@@ -780,7 +787,7 @@ class SequencePlayer(QWidget):
         if target is None:
             if not self._proxy_size_waited:
                 self._proxy_size_waited = True
-                QTimer.singleShot(0, self._retry_proxy_size)
+                QTimer.singleShot(0, self, self._retry_proxy_size)
                 return
             self._prefetch.set_paused(False)
             self._sync_prefetch()
@@ -1844,32 +1851,22 @@ class SequencePlayer(QWidget):
             buf = np.zeros((fh, bpl), dtype=np.uint8)
             flat = comp_u8.reshape(fh, -1)
             buf[:, : fw * 3] = flat
-        qimg = QImage(buf.data, fw, fh, bpl, QImage.Format.Format_RGB888).copy()
-        del buf
-        dpr = float(self.devicePixelRatioF() or 1.0)
-        if dpr > 1.01:
-            qimg = qimg.scaled(
-                int(fw * dpr + 0.5),
-                int(fh * dpr + 0.5),
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.FastTransformation,
-            )
-            qimg.setDevicePixelRatio(dpr)
+        qimg = QImage(buf.data, fw, fh, bpl, QImage.Format.Format_RGB888)
         pix = QPixmap.fromImage(qimg)
-        if dpr > 1.01:
-            pix.setDevicePixelRatio(dpr)
+        del buf
 
         scene = self._preview._scene
-        if self._preview_pixmap_item is not None:
-            scene.removeItem(self._preview_pixmap_item)
-        self._preview_pixmap_item = scene.addPixmap(pix)
-        self._preview_pixmap_item.setZValue(0)
+        if self._preview_pixmap_item is None:
+            self._preview_pixmap_item = scene.addPixmap(pix)
+            self._preview_pixmap_item.setZValue(0)
+        else:
+            self._preview_pixmap_item.setPixmap(pix)
 
         rect = self._preview._frame_rect
         preview_w = max(1.0, float(rect.width()))
         preview_h = max(1.0, float(rect.height()))
-        lw = max(1, int(round(pix.width() / max(dpr, 1.0))))
-        lh = max(1, int(round(pix.height() / max(dpr, 1.0))))
+        lw = pix.width()
+        lh = pix.height()
         if lw > 0 and lh > 0:
             # Non-uniform scale: the fit rect is the display aspect, so a
             # squeezed plate is stretched for viewing and the pixels stay put.

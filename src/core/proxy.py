@@ -243,17 +243,40 @@ def collect_proxy_sources(
     """
     ok = accept or is_proxy_source
     found: dict[str, Path] = {}
+
+    def _add(file_path: Path) -> None:
+        try:
+            key = os.path.normcase(str(file_path.resolve()))
+        except OSError:
+            key = os.path.normcase(str(file_path))
+        found[key] = file_path
+
+    def _scan_dir(directory: Path) -> None:
+        try:
+            entries = list(os.scandir(directory))
+        except OSError:
+            return
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    if recursive and entry.name != PROXY_SUBFOLDER:
+                        _scan_dir(Path(entry.path))
+                elif entry.is_file(follow_symlinks=True):
+                    child = Path(entry.path)
+                    if ok(child):
+                        _add(child)
+            except OSError:
+                continue
+
     for raw in paths:
         p = Path(raw).expanduser()
-        if p.is_dir():
-            it = p.rglob("*") if recursive else p.iterdir()
-            for child in it:
-                if PROXY_SUBFOLDER in child.relative_to(p).parts[:-1]:
-                    continue
-                if child.is_file() and ok(child):
-                    found[os.path.normcase(str(child.resolve()))] = child
-        elif p.is_file() and ok(p):
-            found[os.path.normcase(str(p.resolve()))] = p
+        try:
+            if p.is_dir():
+                _scan_dir(p)
+            elif p.is_file() and ok(p):
+                _add(p)
+        except OSError:
+            continue
     return sorted(found.values())
 
 

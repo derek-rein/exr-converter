@@ -77,11 +77,46 @@ def _make_key(version: str, stem: str) -> str:
     return f"{NUKE_SOURCE_PREFIX}{version}:{stem}"
 
 
+def _safe_is_dir(p: Path) -> bool:
+    try:
+        return p.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(p: Path) -> bool:
+    try:
+        return p.is_file()
+    except OSError:
+        return False
+
+
+def _safe_exists(p: Path) -> bool:
+    try:
+        return p.exists()
+    except OSError:
+        return False
+
+
+def _safe_glob(p: Path, pattern: str) -> list[Path]:
+    try:
+        return sorted(p.glob(pattern))
+    except OSError:
+        return []
+
+
+def _safe_iterdir(p: Path) -> list[Path]:
+    try:
+        return sorted(p.iterdir())
+    except OSError:
+        return []
+
+
 def _configs_dir_candidates(root: Path) -> list[Path]:
     """Possible OCIOConfigs/configs directories under a Nuke product root."""
     out: list[Path] = []
     # macOS .app bundle
-    for app in sorted(root.glob("Nuke*.app")):
+    for app in _safe_glob(root, "Nuke*.app"):
         out.append(app / "Contents" / "Resources" / "OCIOConfigs" / "configs")
     # Flat layouts (Windows / Linux / some macOS unpacks)
     out.append(root / "Resources" / "OCIOConfigs" / "configs")
@@ -122,31 +157,31 @@ def _iter_install_roots() -> list[Path]:
         for part in nuke_path.split(os.pathsep):
             p = Path(part).expanduser()
             for _ in range(4):
-                if p.name.lower().startswith("nuke") or (p / "Nuke").exists():
+                if p.name.lower().startswith("nuke") or _safe_exists(p / "Nuke"):
                     roots.append(p)
                 p = p.parent
 
     if system == "Darwin":
         apps = Path("/Applications")
-        if apps.is_dir():
-            roots.extend(sorted(apps.glob("Nuke*")))
+        if _safe_is_dir(apps):
+            roots.extend(_safe_glob(apps, "Nuke*"))
             # Nested: /Applications/Nuke17.0v3/Nuke17.0v3.app already covered
             # by glob Nuke*
         home_apps = Path.home() / "Applications"
-        if home_apps.is_dir():
-            roots.extend(sorted(home_apps.glob("Nuke*")))
+        if _safe_is_dir(home_apps):
+            roots.extend(_safe_glob(home_apps, "Nuke*"))
     elif system == "Windows":
         for base_env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432"):
             base = os.environ.get(base_env)
             if not base:
                 continue
             bp = Path(base)
-            if bp.is_dir():
-                roots.extend(sorted(bp.glob("Nuke*")))
+            if _safe_is_dir(bp):
+                roots.extend(_safe_glob(bp, "Nuke*"))
         # Local AppData installs (rarer)
         local = os.environ.get("LOCALAPPDATA")
         if local:
-            roots.extend(sorted(Path(local).glob("Nuke*")))
+            roots.extend(_safe_glob(Path(local), "Nuke*"))
     else:
         for base in (
             Path("/usr/local"),
@@ -156,8 +191,8 @@ def _iter_install_roots() -> list[Path]:
             Path.home() / "Nuke",
             Path.home() / "opt",
         ):
-            if base.is_dir():
-                roots.extend(sorted(base.glob("Nuke*")))
+            if _safe_is_dir(base):
+                roots.extend(_safe_glob(base, "Nuke*"))
 
     # De-dupe while preserving order
     seen: set[str] = set()
@@ -176,11 +211,11 @@ def _iter_install_roots() -> list[Path]:
 
 def _collect_configs_from_dir(configs_dir: Path, version: str) -> list[NukeOcioConfig]:
     found: list[NukeOcioConfig] = []
-    if not configs_dir.is_dir():
+    if not _safe_is_dir(configs_dir):
         return found
 
-    for entry in sorted(configs_dir.iterdir()):
-        if entry.is_file() and entry.suffix.lower() == ".ocio":
+    for entry in _safe_iterdir(configs_dir):
+        if _safe_is_file(entry) and entry.suffix.lower() == ".ocio":
             stem = entry.stem
             kind, short = _classify(entry.name)
             key = _make_key(version, stem)
@@ -188,10 +223,10 @@ def _collect_configs_from_dir(configs_dir: Path, version: str) -> list[NukeOcioC
             found.append(
                 NukeOcioConfig(key=key, version=version, label=label, path=entry, kind=kind)
             )
-        elif entry.is_dir():
+        elif _safe_is_dir(entry):
             # e.g. nuke-default/config.ocio
             cfg = entry / "config.ocio"
-            if cfg.is_file():
+            if _safe_is_file(cfg):
                 kind, short = _classify(entry.name)
                 key = _make_key(version, entry.name)
                 label = f"Nuke {version} · {short}"
@@ -211,7 +246,7 @@ def find_nuke_ocio_configs() -> list[NukeOcioConfig]:
     seen_paths: set[str] = set()
 
     for root in _iter_install_roots():
-        if not root.exists():
+        if not _safe_exists(root):
             continue
         version = _parse_version_from_path(root)
         for cdir in _configs_dir_candidates(root):
@@ -222,7 +257,7 @@ def find_nuke_ocio_configs() -> list[NukeOcioConfig]:
                     resolved = str(item.path)
                 if resolved in seen_paths:
                     continue
-                if not item.path.is_file():
+                if not _safe_is_file(item.path):
                     continue
                 seen_paths.add(resolved)
                 results.append(item)
@@ -248,7 +283,7 @@ def resolve_nuke_config_path(key: str) -> Path | None:
         return None
     for cfg in find_nuke_ocio_configs():
         if cfg.key == key:
-            return cfg.path if cfg.path.is_file() else None
+            return cfg.path if _safe_is_file(cfg.path) else None
     return None
 
 

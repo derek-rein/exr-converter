@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
@@ -678,6 +679,23 @@ def export_dest_label(config: OCIO.Config, src_space: str, dst_space: str) -> st
 # the user config.
 
 _app_anchor_config: OCIO.Config | None = None
+_app_anchor_lock = threading.Lock()
+_overlay_cpu_cache: dict[tuple[str, str, str], OCIO.CPUProcessor] = {}
+_overlay_cpu_lock = threading.Lock()
+
+
+def _cached_cpu_processor(config: OCIO.Config, src: str, dst: str) -> OCIO.CPUProcessor:
+    """Cached CPUProcessor keyed by ``(config.getCacheID(), src, dst)``."""
+    key = (config.getCacheID(), src, dst)
+    with _overlay_cpu_lock:
+        proc = _overlay_cpu_cache.get(key)
+        if proc is not None:
+            return proc
+    proc = make_cpu_processor(config, src, dst)
+    with _overlay_cpu_lock:
+        if len(_overlay_cpu_cache) >= 64:
+            _overlay_cpu_cache.clear()
+        return _overlay_cpu_cache.setdefault(key, proc)
 
 
 def get_app_anchor_config() -> OCIO.Config:
@@ -690,48 +708,51 @@ def get_app_anchor_config() -> OCIO.Config:
     global _app_anchor_config
     if _app_anchor_config is not None:
         return _app_anchor_config
+    with _app_anchor_lock:
+        if _app_anchor_config is not None:
+            return _app_anchor_config
 
-    preferred = (
-        "cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
-        "cg-config-v2.2.0_aces-v1.3_ocio-v2.4",
-        "studio-config-v4.0.0_aces-v2.0_ocio-v2.5",
-        "studio-config-v2.2.0_aces-v1.3_ocio-v2.4",
-        "cg-config-latest",
-        "studio-config-latest",
-    )
-    for name in preferred:
+        preferred = (
+            "cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
+            "cg-config-v2.2.0_aces-v1.3_ocio-v2.4",
+            "studio-config-v4.0.0_aces-v2.0_ocio-v2.5",
+            "studio-config-v2.2.0_aces-v1.3_ocio-v2.4",
+            "cg-config-latest",
+            "studio-config-latest",
+        )
+        for name in preferred:
+            try:
+                _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(name)
+                return _app_anchor_config
+            except Exception:
+                continue
+
+        # Bundled on-disk Studio (same family as library studio built-in).
         try:
-            _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(name)
-            return _app_anchor_config
+            p = get_bundled_aces_studio_path()
+            if p is not None and p.is_file():
+                _app_anchor_config = _create_from_file(p)
+                return _app_anchor_config
         except Exception:
-            continue
+            pass
 
-    # Bundled on-disk Studio (same family as library studio built-in).
-    try:
-        p = get_bundled_aces_studio_path()
-        if p is not None and p.is_file():
-            _app_anchor_config = _create_from_file(p)
-            return _app_anchor_config
-    except Exception:
-        pass
-
-    try:
-        for bname, _label, recommended in list_builtin_configs():
-            if not recommended:
-                continue
-            try:
-                _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(bname)
-                return _app_anchor_config
-            except Exception:
-                continue
-        for bname, _label, _rec in list_builtin_configs():
-            try:
-                _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(bname)
-                return _app_anchor_config
-            except Exception:
-                continue
-    except Exception:
-        pass
+        try:
+            for bname, _label, recommended in list_builtin_configs():
+                if not recommended:
+                    continue
+                try:
+                    _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(bname)
+                    return _app_anchor_config
+                except Exception:
+                    continue
+            for bname, _label, _rec in list_builtin_configs():
+                try:
+                    _app_anchor_config = OCIO.Config.CreateFromBuiltinConfig(bname)
+                    return _app_anchor_config
+                except Exception:
+                    continue
+        except Exception:
+            pass
 
     raise RuntimeError(
         "No OCIO app-anchor config available. OpenColorIO 2.5+ with ACES "
@@ -855,16 +876,20 @@ def _strip_pool() -> ThreadPoolExecutor:
     return ThreadPoolExecutor(max_workers=os.cpu_count() or 4, thread_name_prefix="ocio-strip")
 
 
-def apply_packed_rgb(cpu: OCIO.CPUProcessor, rgb: np.ndarray) -> None:
+def apply_packed_rgb(cpu: OCIO.CPUProcessor, rgb: np.ndarray, *, threaded: bool = True) -> None:
     """In-place OCIO on a C-contiguous float32 HxWx3 array.
 
     ``CPUProcessor.apply`` releases the GIL, so row strips run in parallel on a
     shared thread pool. ACES 2.0 output transforms cost ~3 s per 4K frame on
     one core, which this spreads across every core with identical results.
+    Pass ``threaded=False`` from frame-level worker pools to avoid
+    ``n_workers × cpu_count`` thread oversubscription.
     """
+    if cpu.isNoOp():
+        return
     h, w = rgb.shape[:2]
     rows = max(1, _STRIP_PIXELS // max(w, 1))
-    if h <= rows:
+    if not threaded or h <= rows:
         cpu.apply(OCIO.PackedImageDesc(rgb, w, h, 3))
         return
 
@@ -964,12 +989,25 @@ def linearize_overlay(
 
     arr = np.asarray(overlay_rgba)
     if arr.dtype == np.uint8:
-        rgb = arr[..., :3].astype(np.float32) / 255.0
-        alpha = arr[..., 3].astype(np.float32) / 255.0
+        alpha = arr[..., 3].astype(np.float32) * np.float32(1.0 / 255.0)
+        nonzero_rows = np.flatnonzero(np.any(arr[..., 3] > 0, axis=1))
     else:
-        rgb = np.clip(arr[..., :3].astype(np.float32), 0.0, None)
         alpha = np.clip(arr[..., 3].astype(np.float32), 0.0, 1.0)
-    rgb = np.ascontiguousarray(rgb)
+        nonzero_rows = np.flatnonzero(np.any(alpha > 0.0, axis=1))
+
+    out = np.zeros(arr.shape, dtype=np.float32)
+    out[..., 3] = alpha
+    if nonzero_rows.size == 0:
+        return out
+
+    if arr.dtype == np.uint8:
+        active_rgb = np.ascontiguousarray(
+            arr[nonzero_rows, :, :3].astype(np.float32) * np.float32(1.0 / 255.0)
+        )
+    else:
+        active_rgb = np.ascontiguousarray(
+            np.clip(arr[nonzero_rows, :, :3].astype(np.float32), 0.0, None)
+        )
 
     if not working_space:
         try:
@@ -983,26 +1021,24 @@ def linearize_overlay(
     user_ix = get_interchange_space(config)
 
     # 1) App-owned: sRGB paint → AP0.
-    apply_packed_rgb(make_cpu_processor(anchor, auth, ap0), rgb)
+    apply_packed_rgb(_cached_cpu_processor(anchor, auth, ap0), active_rgb)
 
     # 2) Bridge into user working / compositing space.
     if user_ix and user_target:
         # AP0 RGB is the aces_interchange encoding; identity when target is ix.
         if user_target != user_ix:
-            apply_packed_rgb(make_cpu_processor(config, user_ix, user_target), rgb)
+            apply_packed_rgb(_cached_cpu_processor(config, user_ix, user_target), active_rgb)
     elif user_target and user_target != ap0:
         # No interchange on user config — try anchor→equivalent encoding.
-        rgb = bridge_scene_rgb_to_config(
-            rgb,
+        active_rgb = bridge_scene_rgb_to_config(
+            active_rgb,
             src_config=anchor,
             src_space=ap0,
             dst_config=config,
             dst_space=user_target,
         )
 
-    out = np.empty(arr.shape, dtype=np.float32)
-    out[..., :3] = rgb
-    out[..., 3] = alpha
+    out[nonzero_rows, :, :3] = active_rgb
     return out
 
 

@@ -161,7 +161,7 @@ def _fill_plane(plane, data: np.ndarray) -> None:
         padded = np.zeros((h, stride), dtype="<u2")
         padded[:, :w] = data
         data = padded
-    plane.update(data.tobytes())
+    plane.update(data)
 
 
 def rgb48_to_video_frame(

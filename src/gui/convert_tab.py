@@ -1534,12 +1534,15 @@ class ConvertTab(QWidget):
             parent=self,
             pixel_aspect_override=self.pixel_aspect_override(),
         )
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            if self._invisible_wm_check is not None:
-                self._invisible_wm_check.setChecked(
-                    self._settings.value(f"{self._mode}/invisible_watermark", False, type=bool)
-                )
-            self.log_message.emit("Slate & overlay data updated")
+        try:
+            if dlg.exec() == QDialog.DialogCode.Accepted:
+                if self._invisible_wm_check is not None:
+                    self._invisible_wm_check.setChecked(
+                        self._settings.value(f"{self._mode}/invisible_watermark", False, type=bool)
+                    )
+                self.log_message.emit("Slate & overlay data updated")
+        finally:
+            dlg.deleteLater()
 
     def _infer_fps_from_input(self) -> float:
         """Return frame rate from video probe or EXR→Video tab FPS control."""
@@ -1748,10 +1751,18 @@ class ConvertTab(QWidget):
         if self._mode == "video2exr":
             start = self.input_path.text().strip() or str(Path.home())
             dlg = VideoBrowserDialog(start, parent=self, preview=preview)
-            if dlg.exec() == QDialog.DialogCode.Accepted and dlg.selected_path():
+            try:
+                accepted = dlg.exec() == QDialog.DialogCode.Accepted
+                path = dlg.selected_path() if accepted else ""
+                frame_range = dlg.accepted_frame_range() if accepted else ""
+            finally:
+                dlg.deleteLater()
+            if path:
                 # Async probe — large MXFs must not freeze after Browse returns.
                 # In/out set in Preview fills the Frames field.
-                self.set_input_async(dlg.selected_path(), frame_range=dlg.accepted_frame_range())
+                QTimer.singleShot(
+                    0, lambda p=path, r=frame_range: self.set_input_async(p, frame_range=r)
+                )
         else:
             start = self.get_input_path() or str(Path.home())
             sel_name = ""

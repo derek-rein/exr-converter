@@ -32,7 +32,7 @@ from .encoders import (
     run_with_fallback,
 )
 from .errors import ConversionCancelled
-from .exr_io import image_has_alpha, read_image, read_image_alpha, write_exr
+from .exr_io import image_has_alpha, image_header_size, read_image, read_image_alpha, write_exr
 from .fps import FpsValue, format_fps
 from .ocio_utils import (
     apply_packed_rgb,
@@ -981,59 +981,63 @@ def _v2e_parallel_from_source(
     # Threads share memory with the decoder — OCIO apply releases the GIL.
     with _thread_pool(n_workers) as pool:
         pending: dict = {}
-        frame_iter = src.iter_frames(frame_set, cancel_check=cancel_check)
-        all_submitted = False
+        with closing(src.iter_frames(frame_set, cancel_check=cancel_check)) as frame_iter:
+            all_submitted = False
 
-        def _submit_batch() -> None:
-            nonlocal all_submitted, pending_bytes, logged
-            if all_submitted:
-                return
-            while len(pending) < max_inflight and pending_bytes < _READY_BYTES_BUDGET:
-                try:
-                    idx_1based, rgb, extra_attrs = next(frame_iter)
-                except StopIteration:
-                    all_submitted = True
+            def _submit_batch() -> None:
+                nonlocal all_submitted, pending_bytes, logged
+                if all_submitted:
                     return
-                if cancel_check and cancel_check():
-                    _cancel_pool(pool, pending)
-                    raise ConversionCancelled()
-                frame_num = start_frame + idx_1based - 1
-                out_path = str(output_dir / f"{stem}.{frame_num:{fmt}}.exr")
-                final_aspect = merge_for_write(base, extra_attrs)
-                if log and not logged:
-                    log(describe(final_aspect))
-                    logged = True
-                nbytes = _array_nbytes(rgb)
-                fut = pool.submit(
-                    process_frame_v2e,
-                    idx_1based,
-                    rgb,
-                    out_path,
-                    compression,
-                    config_source,
-                    config_path,
-                    src_space,
-                    dst_space,
-                    exr_opts,
-                    extra_attrs or None,
-                    final_aspect,
-                )
-                pending[fut] = nbytes
-                pending_bytes += nbytes
+                while len(pending) < max_inflight and pending_bytes < _READY_BYTES_BUDGET:
+                    try:
+                        idx_1based, rgb, extra_attrs = next(frame_iter)
+                    except StopIteration:
+                        all_submitted = True
+                        return
+                    if cancel_check and cancel_check():
+                        _cancel_pool(pool, pending)
+                        raise ConversionCancelled()
+                    frame_num = start_frame + idx_1based - 1
+                    out_path = str(output_dir / f"{stem}.{frame_num:{fmt}}.exr")
+                    final_aspect = merge_for_write(base, extra_attrs)
+                    if log and not logged:
+                        log(describe(final_aspect))
+                        logged = True
+                    nbytes = _array_nbytes(rgb)
+                    fut = pool.submit(
+                        process_frame_v2e,
+                        idx_1based,
+                        rgb,
+                        out_path,
+                        compression,
+                        config_source,
+                        config_path,
+                        src_space,
+                        dst_space,
+                        exr_opts,
+                        extra_attrs or None,
+                        final_aspect,
+                    )
+                    pending[fut] = nbytes
+                    pending_bytes += nbytes
 
-        _submit_batch()
-        while pending:
-            if cancel_check and cancel_check():
-                _cancel_pool(pool, pending)
-                raise ConversionCancelled()
-            done_set, _ = wait(pending, return_when=FIRST_COMPLETED)
-            for done in done_set:
-                done.result()
-                pending_bytes -= int(pending.pop(done) or 0)
-                finished += 1
-                if progress:
-                    progress(finished, render_total or finished)
-            _submit_batch()
+            try:
+                _submit_batch()
+                while pending:
+                    if cancel_check and cancel_check():
+                        _cancel_pool(pool, pending)
+                        raise ConversionCancelled()
+                    done_set, _ = wait(pending, return_when=FIRST_COMPLETED)
+                    for done in done_set:
+                        done.result()
+                        pending_bytes -= int(pending.pop(done) or 0)
+                        finished += 1
+                        if progress:
+                            progress(finished, render_total or finished)
+                    _submit_batch()
+            finally:
+                if pending:
+                    _cancel_pool(pool, pending)
 
     if finished == 0:
         raise RuntimeError("No frames decoded from the input file.")
@@ -1137,8 +1141,10 @@ def run_exr_to_video(
     if total == 0:
         raise RuntimeError("No image frames to encode.")
 
-    first = read_image(paths[0])
-    h, w = first.shape[:2]
+    w, h = image_header_size(paths[0])
+    if w <= 0 or h <= 0:
+        first = read_image(paths[0])
+        h, w = first.shape[:2]
     ow, oh = _scaled_dims(w, h, scale)
     try:
         detected = aspect_from_still(paths[0])

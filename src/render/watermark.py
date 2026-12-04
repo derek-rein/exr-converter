@@ -69,46 +69,30 @@ def render_watermark_overlay(
     if params:
         p.update(params)
 
-    def _paint(painter: QPainter, disp_w: int, disp_h: int) -> None:
-        if p.get("enabled") and (p.get("text") or "").strip():
-            _paint_watermark(painter, disp_w, disp_h, p)
+    w, h = max(1, int(width)), max(1, int(height))
+    if not p.get("enabled") or not (p.get("text") or "").strip():
+        return np.zeros((h, w, 4), dtype=np.uint8)
 
-    img = paint_storage_image(int(width), int(height), pixel_aspect, QColor(0, 0, 0, 0), _paint)
+    def _paint(painter: QPainter, disp_w: int, disp_h: int) -> None:
+        _paint_watermark(painter, disp_w, disp_h, p)
+
+    img = paint_storage_image(w, h, pixel_aspect, QColor(0, 0, 0, 0), _paint)
 
     img = img.convertToFormat(QImage.Format.Format_RGBA8888)
     ptr = img.constBits()
-    return np.frombuffer(ptr, dtype=np.uint8).reshape((int(height), int(width), 4)).copy()
+    return np.frombuffer(ptr, dtype=np.uint8).reshape((h, w, 4)).copy()
 
 
 def composite_watermark(
     frame_u16: np.ndarray,
     overlay_u8: np.ndarray,
 ) -> np.ndarray:
-    """Alpha-over a uint8 RGBA watermark onto a uint16 RGB frame.
-
-    Uses the same OIIO ``ImageBufAlgo.over`` path as :mod:`burnin` so the
-    blend matches what the conversion pipeline produces.
-    """
-    import OpenImageIO as oiio
-
-    h, w = frame_u16.shape[:2]
-
-    fg_spec = oiio.ImageSpec(w, h, 4, oiio.FLOAT)
-    fg_buf = oiio.ImageBuf(fg_spec)
-    fg_buf.set_pixels(oiio.ROI.All, overlay_u8.astype(np.float32) / 255.0)
-
-    bg_spec = oiio.ImageSpec(w, h, 4, oiio.FLOAT)
-    bg_buf = oiio.ImageBuf(bg_spec)
-    frame_f = frame_u16.astype(np.float32) / 65535.0
-    rgba = np.concatenate([frame_f, np.ones((h, w, 1), dtype=np.float32)], axis=-1)
-    bg_buf.set_pixels(oiio.ROI.All, rgba)
-
-    result_buf = oiio.ImageBufAlgo.over(fg_buf, bg_buf)
-    pixels = result_buf.get_pixels(oiio.FLOAT)
-    if pixels is None:
-        raise RuntimeError(f"OIIO over() returned no pixels: {result_buf.geterror()}")
-    rgb = pixels[:, :, :3]
-    return np.clip(rgb * 65535.0, 0.0, 65535.0).astype(np.uint16)
+    """Alpha-over a straight uint8 RGBA watermark onto a uint16 RGB frame."""
+    a = overlay_u8[..., 3:4].astype(np.float32) * np.float32(1.0 / 255.0)
+    fg = overlay_u8[..., :3].astype(np.float32) * np.float32(257.0)
+    out = fg * a + frame_u16.astype(np.float32) * (np.float32(1.0) - a)
+    np.clip(np.rint(out, out=out), 0.0, 65535.0, out=out)
+    return out.astype(np.uint16)
 
 
 # ---------------------------------------------------------------------------

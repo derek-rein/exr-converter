@@ -83,8 +83,14 @@ def _decode_one(
             return _apply_transform(hit, transform)
 
     with lock:
+        if decoder_holder.get("closed"):
+            return None
         dec = decoder_holder.get("dec")
-        if dec is None or getattr(dec, "path", None) != path:
+        if (
+            dec is None
+            or getattr(dec, "path", None) != path
+            or decoder_holder.get("target_size") != target_size
+        ):
             if dec is not None:
                 dec.close()
             try:
@@ -92,8 +98,10 @@ def _decode_one(
             except Exception:
                 log.exception("Failed to open video for prefetch: %s", path)
                 decoder_holder["dec"] = None
+                decoder_holder["target_size"] = None
                 return None
             decoder_holder["dec"] = dec
+            decoder_holder["target_size"] = target_size
         try:
             rgb = dec.get_frame(frame)
         except Exception:
@@ -191,10 +199,12 @@ class VideoPrefetchService(QObject):
         self._inflight.clear()
         self._pool.shutdown(wait=False, cancel_futures=True)
         with self._decoder_lock:
+            self._decoder_holder["closed"] = True
             dec = self._decoder_holder.get("dec")
             if dec is not None:
                 dec.close()
             self._decoder_holder["dec"] = None
+            self._decoder_holder["target_size"] = None
 
     @property
     def full_res_only(self) -> bool:
@@ -202,21 +212,13 @@ class VideoPrefetchService(QObject):
         return self._full_res_only
 
     def set_preview_target(self, width: int, height: int, bucket: int) -> None:
-        """Switch browser-preview resolution and drop the open decoder."""
+        """Switch browser-preview resolution; worker reopens the decoder on mismatch."""
         target = (int(width), int(height), int(bucket))
         if target == self._preview_target:
             return
         self._preview_target = target
         self._generation += 1
         self._draft_once = False
-        with self._decoder_lock:
-            dec = self._decoder_holder.get("dec")
-            if dec is not None:
-                try:
-                    dec.close()
-                except Exception:
-                    log.debug("preview decoder close failed", exc_info=True)
-            self._decoder_holder["dec"] = None
         self._rebuild_queue()
         self._schedule_kick()
 
@@ -331,12 +333,8 @@ class VideoPrefetchService(QObject):
         if self._closed or self._paused:
             return
         gen = self._generation
-        capacity = self._cache_capacity()
-        cached_count = len(self._cache.cached_frames())
         while len(self._inflight) < 1 and self._queue:
             if gen != self._generation:
-                return
-            if cached_count + len(self._inflight) >= capacity:
                 return
             frame = self._queue.popleft()
             self._queued.discard(frame)
@@ -424,6 +422,16 @@ class VideoPrefetchService(QObject):
         rgb = payload if isinstance(payload, np.ndarray) else None
         self._inflight.pop(frame, None)
         if generation != self._generation:
+            if (
+                not self._closed
+                and not self._paused
+                and frame == self._current
+                and frame in self._frame_set
+                and not self._cache.contains(frame)
+                and frame not in self._queued
+            ):
+                self._queue.append(frame)
+                self._queued.add(frame)
             self._schedule_kick()
             return
         had_sample_before = self._cache.estimate_frame_bytes() > 0

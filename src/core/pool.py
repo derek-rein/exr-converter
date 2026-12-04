@@ -100,7 +100,7 @@ def process_frame_v2e(
     cpu = _ensure_cpu(config_source, config_path, src_space, dst_space)
     h, w = rgb.shape[:2]
     buf = np.ascontiguousarray(rgb[:, :, :3], dtype=np.float32)
-    apply_packed_rgb(cpu, buf)
+    apply_packed_rgb(cpu, buf, threaded=False)
     write_exr(
         out_path,
         buf,
@@ -144,18 +144,18 @@ def process_frame_e2v(
     RuntimeError
         If the frame cannot be read.
     """
-    cpu_to_working = _ensure_cpu(config_source, config_path, src_space, working_space)
-    cpu_to_display = _ensure_export_cpu(config_source, config_path, working_space, dst_space)
-
     rgb = read_image(path)
     h, w = rgb.shape[:2]
-    apply_packed_rgb(cpu_to_working, rgb)
-
     if overlay_working is not None and overlay_working.shape[:2] == (h, w):
+        cpu_to_working = _ensure_cpu(config_source, config_path, src_space, working_space)
+        cpu_to_display = _ensure_export_cpu(config_source, config_path, working_space, dst_space)
+        apply_packed_rgb(cpu_to_working, rgb, threaded=False)
         rgb = _alpha_over_rgb(rgb, overlay_working)
         rgb = np.ascontiguousarray(rgb, dtype=np.float32)
-
-    apply_packed_rgb(cpu_to_display, rgb)
+        apply_packed_rgb(cpu_to_display, rgb, threaded=False)
+    else:
+        cpu_direct = _ensure_export_cpu(config_source, config_path, src_space, dst_space)
+        apply_packed_rgb(cpu_direct, rgb, threaded=False)
 
     rgb_u16 = quantize_u16(rgb)
     if with_alpha:

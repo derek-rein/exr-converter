@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 from ..core.constants import (
     APP_VERSION,
     DOCS_URL,
-    GITHUB_REPO,
+    UPDATES_URL,
 )
 from ..core.decoders import set_decode_mode
 from ..core.drop_routing import DropTarget, drop_target
@@ -610,7 +610,6 @@ class MainWindow(QMainWindow):
             ok = self._ocio_panel.set_custom_config_file(ocio_path)
             if ok:
                 self._append_log(f"OCIO config (launch): {ocio_path}")
-                self._reload_ocio()
             else:
                 self._append_log(f"OCIO config not found (launch ignored): {ocio_path}")
 
@@ -694,6 +693,7 @@ class MainWindow(QMainWindow):
         help_menu.addSeparator()
 
         update_action = QAction("Check for &Updates\u2026", self)
+        update_action.setToolTip(UPDATES_URL)
         update_action.triggered.connect(self._check_for_updates)
         help_menu.addAction(update_action)
 
@@ -710,27 +710,40 @@ class MainWindow(QMainWindow):
     def _show_skills(self) -> None:
         from .skills_dialog import SkillsDialog
 
-        SkillsDialog(self).exec()
+        dlg = SkillsDialog(self)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     def _show_about(self) -> None:
         dlg = AboutDialog(self)
-        dlg.exec()
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     def _open_preferences(self) -> None:
         dlg = PreferencesDialog(self._settings, self)
-        dlg.exec()
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     def _open_quicklook(self) -> None:
         from .quicklook_dialog import QuickLookDialog
 
-        QuickLookDialog(self._settings, self).exec()
+        dlg = QuickLookDialog(self._settings, self)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
 
     # -- Updates --
 
     def _check_for_updates(self) -> None:
-        """Open the latest GitHub release page in the system browser."""
-        url = QUrl(f"https://github.com/{GITHUB_REPO}/releases/latest")
-        QDesktopServices.openUrl(url)
+        """Open the EXR Converter downloads page on vfx.systems in the system browser."""
+        QDesktopServices.openUrl(QUrl(UPDATES_URL))
 
     # -- Presets --
 
@@ -1186,6 +1199,10 @@ class MainWindow(QMainWindow):
             vi = getattr(tab, "_video_info", None)
             if vi is not None and getattr(vi, "fps", 0) and float(vi.fps) > 0:
                 self._output_fps = float(vi.fps)
+        else:
+            e2v_fps = tab.get_fps()
+            if e2v_fps and float(e2v_fps) > 0:
+                self._output_fps = float(e2v_fps)
 
         self._append_log(f"--- {mode} ---")
         self._thread = QThread(self)
@@ -1521,14 +1538,16 @@ class MainWindow(QMainWindow):
         def _composite(burnin_ov, wm_ov):
             if burnin_ov is None or wm_ov is None:
                 return burnin_ov if burnin_ov is not None else wm_ov
-            a = wm_ov[..., 3:4].astype(np.float32) / 255.0
-            rgb = wm_ov[..., :3].astype(np.float32) * a + burnin_ov[..., :3].astype(np.float32) * (
-                1.0 - a
-            )
+            fg_a = wm_ov[..., 3:4].astype(np.float32) / 255.0
             bg_a = burnin_ov[..., 3:4].astype(np.float32) / 255.0
+            out_a = fg_a + bg_a * (1.0 - fg_a)
+            premul = wm_ov[..., :3].astype(np.float32) * fg_a + burnin_ov[..., :3].astype(
+                np.float32
+            ) * bg_a * (1.0 - fg_a)
+            rgb = np.where(out_a > 1e-6, premul / np.maximum(out_a, 1e-6), 0.0)
             out = np.empty_like(burnin_ov)
-            out[..., :3] = np.clip(rgb, 0.0, 255.0).astype(np.uint8)
-            out[..., 3:4] = np.clip((a + bg_a * (1.0 - a)) * 255.0, 0.0, 255.0).astype(np.uint8)
+            out[..., :3] = np.clip(np.rint(rgb), 0.0, 255.0).astype(np.uint8)
+            out[..., 3:4] = np.clip(np.rint(out_a * 255.0), 0.0, 255.0).astype(np.uint8)
             return out
 
         def _render(frame_num):
@@ -1629,13 +1648,14 @@ class MainWindow(QMainWindow):
                 w, h, _fps, _total = probe_video(inp)
                 return w, h
             else:
-                from ..core.exr_io import read_image
+                from ..core.exr_io import image_header_size
                 from ..core.sequence import find_exr_sequence
 
                 paths, _bn = find_exr_sequence(inp)
                 if paths:
-                    first = read_image(paths[0])
-                    return first.shape[1], first.shape[0]
+                    w, h = image_header_size(paths[0])
+                    if w > 0 and h > 0:
+                        return w, h
         except Exception:
             pass
         return 1920, 1080
@@ -1680,16 +1700,25 @@ class MainWindow(QMainWindow):
             data = dict(data or {})
         if "tab" in data:
             self._tabs.setCurrentIndex(data["tab"])
-        if "ocio_source" in data:
-            combo = self._ocio_panel._source_combo
-            for i in range(combo.count()):
-                if combo.itemData(i) == data["ocio_source"]:
-                    combo.setCurrentIndex(i)
-                    break
+        ocio_changed = False
         if "ocio_file" in data:
             self._ocio_panel._file_path = data["ocio_file"]
             self._ocio_panel._settings.setValue("ocio/file_path", data["ocio_file"])
             self._ocio_panel._update_custom_label()
+            ocio_changed = True
+        if "ocio_source" in data:
+            combo = self._ocio_panel._source_combo
+            for i in range(combo.count()):
+                if combo.itemData(i) == data["ocio_source"]:
+                    combo.blockSignals(True)
+                    combo.setCurrentIndex(i)
+                    combo.blockSignals(False)
+                    self._ocio_panel._prev_index = i
+                    self._ocio_panel._settings.setValue("ocio/source", data["ocio_source"])
+                    ocio_changed = True
+                    break
+        if ocio_changed:
+            self._reload_ocio()
         if "v2e_src_space" in data:
             self._v2e_tab.src_btn.set_current_space(data["v2e_src_space"])
         if "v2e_dst_space" in data:

@@ -61,7 +61,7 @@ wheels = [
 
 [[package]]
 name = "exr-converter"
-version = "0.14.4"
+version = "0.15.0"
 source = { virtual = "." }
 dependencies = [
     { name = "av" },

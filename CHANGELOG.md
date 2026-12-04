@@ -13,8 +13,19 @@ rolling the `[Unreleased]` section into a versioned heading.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-04
+
+### Changed
+
+- **Help → Check for Updates…** now opens [vfx.systems/exr-converter#download](https://vfx.systems/exr-converter#download) instead of GitHub Releases.
+
 ### Fixed
 
+- Slate & Overlay Editor: toggling **Burn-in** or **Watermark** off (including via Undo/Redo) now hides the overlay in the preview instead of leaving the burn-in drawn, GPU preview and combined burn-in + watermark exports no longer darken semi-transparent overlays with double-multiplied alpha, the slate preview shows the destination **Media Color**, and closed editor dialogs release their model listeners and timers.
+- Sequence and video preview playback no longer stalls once the RAM frame cache fills on clips longer than the cache budget, odd-width `float16` frames no longer shear in the GPU viewer, and resizing a browser preview pane reloads in-flight frames at the new resolution.
+- Selecting **Custom config file…** in the OCIO picker no longer opens the file dialog twice, loading a preset with a custom OCIO file no longer pops up a file picker, and **Play result** after EXR → Video uses the rendered frame rate instead of always playing at 24 fps.
+- Restricted system folders (such as an unreadable `~/Applications`) no longer crash startup during Nuke OCIO config discovery, and unreadable subfolders no longer abort Proxy / Transcode folder scans.
+- Parallel EXR ↔ Video conversions avoid nested OCIO thread oversubscription, skip identity transforms, fuse single-pass EXR → Video OCIO when no overlay is active, and cancel remaining worker tasks promptly on error or cancel.
 - The Windows release build retries renaming its standalone folder when a test process still has that folder open, so a passing test run can still produce the installer.
 
 ## [0.14.4] - 2026-11-26
@@ -1293,7 +1304,8 @@ hardening (QImage/QBuffer; exclude PIL from bundles).
 - Releases: https://github.com/derek-rein/exr-converter/releases
 - Compare tags: `https://github.com/derek-rein/exr-converter/compare/vA.B.C...vX.Y.Z`
 
-[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.14.4...HEAD
+[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/derek-rein/exr-converter/compare/v0.14.4...v0.15.0
 [0.14.4]: https://github.com/derek-rein/exr-converter/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/derek-rein/exr-converter/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/derek-rein/exr-converter/compare/v0.14.1...v0.14.2

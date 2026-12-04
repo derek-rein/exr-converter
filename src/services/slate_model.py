@@ -154,8 +154,11 @@ class SlateModel(QObject):
         self._slate_enabled = _settings_bool(settings, f"{mode}/slate_enabled", False)
         self._burnin_enabled = _settings_bool(settings, f"{mode}/burnin_enabled", False)
         self._watermark_enabled = _settings_bool(settings, f"{mode}/watermark_enabled", False)
-        # Migrate older profiles that only had slate/wm_enabled.
-        if not self._watermark_enabled and _settings_bool(settings, "slate/wm_enabled", False):
+        # Migrate older profiles that only had slate/wm_enabled (never override an
+        # explicit per-mode setting).
+        if not settings.contains(f"{mode}/watermark_enabled") and _settings_bool(
+            settings, "slate/wm_enabled", False
+        ):
             self._watermark_enabled = True
 
         # Slate metadata: per-field persistence keys live under ``slate/...``
