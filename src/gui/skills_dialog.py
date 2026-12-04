@@ -82,4 +82,4 @@ class SkillsDialog(QDialog):
     def copy_to_clipboard(self) -> None:
         QApplication.clipboard().setText(self._text)
         self._copy_btn.setText("Copied")
-        QTimer.singleShot(1500, lambda: self._copy_btn.setText("Copy to clipboard"))
+        QTimer.singleShot(1500, self._copy_btn, lambda: self._copy_btn.setText("Copy to clipboard"))

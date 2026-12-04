@@ -1096,6 +1096,7 @@ class SlateDialog(QDialog):
         # Overlay linearisation cache (burn-in / watermark).
         self._overlay_lin_cache: dict[str, object] = {}
         self._working_space: str = ""
+        self._closed = False
 
         # Shot range bookkeeping for markers / tokens (filled after load).
         self._first_shot: int | None = None
@@ -1245,7 +1246,7 @@ class SlateDialog(QDialog):
         layout.addWidget(bottom)
 
         # --- Live preview wiring ---
-        self._refresh_timer = QTimer()
+        self._refresh_timer = QTimer(self)
         self._refresh_timer.setSingleShot(True)
         self._refresh_timer.setInterval(120)
         self._refresh_timer.timeout.connect(self._on_form_refresh)
@@ -1290,6 +1291,8 @@ class SlateDialog(QDialog):
         return self._model is None or self._model.slate_enabled
 
     def _on_form_refresh(self) -> None:
+        if self._closed:
+            return
         self._overlay_hooks.invalidate()
         self._player.refresh()
 
@@ -1303,11 +1306,20 @@ class SlateDialog(QDialog):
         return super().event(ev)
 
     def _on_model_section_changed(self, section: str) -> None:
+        if self._closed:
+            return
         if section == "slate_enabled":
             self._apply_slate_visibility()
+        elif section in ("burnin_enabled", "watermark_enabled"):
+            self._refresh_timer.stop()
+            self._on_form_refresh()
+        else:
+            self._refresh_timer.start()
 
     def _apply_slate_visibility(self) -> None:
         """Add or remove the slate frame from the scrubbable timeline."""
+        if self._closed:
+            return
         if not self._has_sequence:
             # Slate-only: single synthetic frame.
             self._slate_frame = 0
@@ -1354,6 +1366,13 @@ class SlateDialog(QDialog):
         super().accept()
 
     def done(self, result: int) -> None:
+        self._closed = True
+        self._refresh_timer.stop()
+        for slot in (self._on_model_section_changed, self._form._on_model_changed):
+            try:
+                self._model.changed.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
         self._player.shutdown()
         super().done(result)
 
@@ -1368,7 +1387,7 @@ class SlateDialog(QDialog):
         preview_w = max(1, int(preview_h * w_full / max(h_full, 1)))
         try:
             rgba = render_slate_frame(
-                self._form.slate_data(),
+                self.slate_data(),
                 preview_w,
                 preview_h,
                 thumbnail_b64=self._form.thumbnail_b64(),
@@ -1409,19 +1428,23 @@ class SlateDialog(QDialog):
             return SLATE_COLORSPACE
 
     def _alpha_over_rgba(self, bg_rgba, fg_rgba):
+        """Porter-Duff straight-alpha ``fg`` over ``bg`` (both float32 RGBA)."""
         import numpy as np
 
         if fg_rgba is None:
             return bg_rgba
-        a = fg_rgba[..., 3:4]
+        if bg_rgba is None:
+            return fg_rgba
+        fg_a = fg_rgba[..., 3:4]
+        bg_a = bg_rgba[..., 3:4]
+        out_a = fg_a + bg_a * (1.0 - fg_a)
+        premul = fg_rgba[..., :3] * fg_a + bg_rgba[..., :3] * bg_a * (1.0 - fg_a)
         out = np.empty_like(bg_rgba, dtype=np.float32)
-        out[..., :3] = fg_rgba[..., :3] * a + bg_rgba[..., :3] * (1.0 - a)
-        out[..., 3:4] = a + bg_rgba[..., 3:4] * (1.0 - a)
+        out[..., :3] = np.where(out_a > 1e-6, premul / np.maximum(out_a, 1e-6), 0.0)
+        out[..., 3:4] = out_a
         return out
 
     def _gpu_overlay_layer(self, w: int, h: int):
-        import numpy as np
-
         burnin_lin = self._cached_burnin_lin_rgba(w, h)
         wm_lin = self._cached_watermark_lin_rgba(w, h)
         key = (
@@ -1433,12 +1456,12 @@ class SlateDialog(QDialog):
 
         if burnin_lin is None and wm_lin is None:
             comb = None
+        elif burnin_lin is None:
+            comb = wm_lin
+        elif wm_lin is None:
+            comb = burnin_lin
         else:
-            comb = np.zeros((h, w, 4), dtype=np.float32)
-            if burnin_lin is not None:
-                comb = self._alpha_over_rgba(comb, burnin_lin)
-            if wm_lin is not None:
-                comb = self._alpha_over_rgba(comb, wm_lin)
+            comb = self._alpha_over_rgba(burnin_lin, wm_lin)
         self._overlay_lin_cache["gpu_combined_sig"] = key
         self._overlay_lin_cache["gpu_combined_lin"] = comb
         return comb, key
@@ -1476,17 +1499,20 @@ class SlateDialog(QDialog):
         from ..render.burnin import render_burnin_overlay
 
         burnin_on = self._model is None or self._model.burnin_enabled
-        values = self._token_values()
-        fields = {k: tok.substitute(v, values) for k, v in self._effective_burnin_fields().items()}
         par = self._player.pixel_aspect()
-        if not burnin_on or not any((v or "").strip() for v in fields.values()):
-            sig = ("burnin", w, h, par, None)
-        else:
-            sig = ("burnin", w, h, par, tuple(sorted(fields.items())))
+        fields: dict[str, str] = {}
+        active = False
+        if burnin_on:
+            values = self._token_values()
+            fields = {
+                k: tok.substitute(v, values) for k, v in self._effective_burnin_fields().items()
+            }
+            active = any((v or "").strip() for v in fields.values())
+        sig = ("burnin", w, h, par, tuple(sorted(fields.items())) if active else None)
         if self._overlay_lin_cache.get("burnin_sig") == sig:
             return self._overlay_lin_cache.get("burnin_lin")
 
-        if sig[3] is None:
+        if not active:
             lin = None
         else:
             try:
@@ -1502,19 +1528,19 @@ class SlateDialog(QDialog):
         from ..render import tokens as tok
         from ..render.watermark import render_watermark_overlay
 
-        params = dict(self._form.watermark_params())
-        params["text"] = tok.substitute(params.get("text", ""), self._token_values())
-        text = (params.get("text") or "").strip()
         wm_on = self._model is None or self._model.watermark_enabled
         par = self._player.pixel_aspect()
-        if not (wm_on and text):
-            sig = ("wm", w, h, par, None)
-        else:
-            sig = ("wm", w, h, par, tuple(sorted(params.items())))
+        params: dict = {}
+        active = False
+        if wm_on:
+            params = dict(self._form.watermark_params())
+            params["text"] = tok.substitute(params.get("text", ""), self._token_values())
+            active = bool((params.get("text") or "").strip())
+        sig = ("wm", w, h, par, tuple(sorted(params.items())) if active else None)
         if self._overlay_lin_cache.get("wm_sig") == sig:
             return self._overlay_lin_cache.get("wm_lin")
 
-        if sig[3] is None:
+        if not active:
             lin = None
         else:
             try:

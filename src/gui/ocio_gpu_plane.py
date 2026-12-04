@@ -250,6 +250,7 @@ class OcioGpuImagePlane(QOpenGLWidget):
         self._format_h = 0
         self._tex_w = 0
         self._tex_h = 0
+        self._tex_internal = 0
         self._pending_upload = False
         self._fitted_once = False
         # True once the user pans / zooms; a later size change then keeps their view.
@@ -494,6 +495,7 @@ class OcioGpuImagePlane(QOpenGLWidget):
             except Exception:
                 pass
             GL.glClearColor(0.0, 0.0, 0.0, 1.0)
+            GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT, 1)
 
             self._image_tex = int(GL.glGenTextures(1))
             GL.glBindTexture(GL.GL_TEXTURE_2D, self._image_tex)
@@ -508,6 +510,7 @@ class OcioGpuImagePlane(QOpenGLWidget):
             z = np.zeros((1, 1, 3), dtype=np.float32)
             GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGB32F, 1, 1, 0, GL.GL_RGB, GL.GL_FLOAT, z)
             self._tex_w = self._tex_h = 1
+            self._tex_internal = int(GL.GL_RGB32F)
 
             self._overlay_tex = int(GL.glGenTextures(1))
             GL.glBindTexture(GL.GL_TEXTURE_2D, self._overlay_tex)
@@ -772,9 +775,10 @@ class OcioGpuImagePlane(QOpenGLWidget):
         else:
             internal, gl_type = GL.GL_RGB32F, GL.GL_FLOAT
         GL.glBindTexture(GL.GL_TEXTURE_2D, self._image_tex)
-        if w != self._tex_w or h != self._tex_h:
+        if w != self._tex_w or h != self._tex_h or int(internal) != self._tex_internal:
             GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, internal, w, h, 0, GL.GL_RGB, gl_type, self._image)
             self._tex_w, self._tex_h = w, h
+            self._tex_internal = int(internal)
         else:
             GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, w, h, GL.GL_RGB, gl_type, self._image)
 
@@ -959,17 +963,23 @@ class OcioGpuImagePlane(QOpenGLWidget):
     def _rebuild_ocio_processor(self) -> None:
         import PyOpenColorIO as OCIO
 
-        self._shader_desc = None
-        self._proc_cache_id = ""
-        self._exp_prop = None
         if self._gpu_dead or not self._gl_ready:
+            self._shader_desc = None
+            self._proc_cache_id = ""
+            self._exp_prop = None
             return
 
         cfg = self._ocio_cfg
         if cfg is None or not self._working_space or not self._display or not self._view:
+            self._shader_desc = None
+            self._proc_cache_id = ""
+            self._exp_prop = None
             self.makeCurrent()
-            self._delete_ocio_textures()
-            self._build_program(passthrough=True)
+            try:
+                self._delete_ocio_textures()
+                self._build_program(passthrough=True)
+            finally:
+                self.doneCurrent()
             return
 
         try:
@@ -1000,24 +1010,37 @@ class OcioGpuImagePlane(QOpenGLWidget):
             gpu.extractGpuShaderInfo(desc)
             self._shader_desc = desc
             self._proc_cache_id = cache_id
-            if desc.hasDynamicProperty(OCIO.DYNAMIC_PROPERTY_EXPOSURE):
-                self._exp_prop = desc.getDynamicProperty(OCIO.DYNAMIC_PROPERTY_EXPOSURE)
+            self._exp_prop = (
+                desc.getDynamicProperty(OCIO.DYNAMIC_PROPERTY_EXPOSURE)
+                if desc.hasDynamicProperty(OCIO.DYNAMIC_PROPERTY_EXPOSURE)
+                else None
+            )
 
             self.makeCurrent()
-            self._allocate_ocio_textures()
-            if not self._build_program(passthrough=False):
-                log.error("OCIO GPU shader failed — raw working-space plate")
-                self._shader_desc = None
-                self._delete_ocio_textures()
-                self._build_program(passthrough=True)
+            try:
+                self._allocate_ocio_textures()
+                if not self._build_program(passthrough=False):
+                    log.error("OCIO GPU shader failed — raw working-space plate")
+                    self._shader_desc = None
+                    self._proc_cache_id = ""
+                    self._exp_prop = None
+                    self._delete_ocio_textures()
+                    self._build_program(passthrough=True)
+            finally:
+                self.doneCurrent()
             self._push_dynamic_props()
         except Exception as e:
             log.exception("OCIO GPU processor failed")
             try:
                 self.makeCurrent()
-                self._shader_desc = None
-                self._delete_ocio_textures()
-                self._build_program(passthrough=True)
+                try:
+                    self._shader_desc = None
+                    self._proc_cache_id = ""
+                    self._exp_prop = None
+                    self._delete_ocio_textures()
+                    self._build_program(passthrough=True)
+                finally:
+                    self.doneCurrent()
             except Exception:
                 self._fail(str(e))
 
@@ -1107,7 +1130,10 @@ class OcioGpuImagePlane(QOpenGLWidget):
             GL.glActiveTexture(int(GL.GL_TEXTURE0) + tex_index)
             GL.glBindTexture(tex_type, tex)
             if self._program:
-                loc = GL.glGetUniformLocation(self._program, sampler)
+                loc = self._ocio_uniform_ids.get(sampler)
+                if loc is None:
+                    loc = int(GL.glGetUniformLocation(self._program, sampler))
+                    self._ocio_uniform_ids[sampler] = loc
                 if loc >= 0:
                     GL.glUniform1i(loc, tex_index)
 

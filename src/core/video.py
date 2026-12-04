@@ -154,6 +154,8 @@ def probe_video(path: str) -> tuple[int, int, float, int]:
         nonlocal duration, time_base
         container = av.open(path, options=opts) if opts else av.open(path)
         try:
+            if not container.streams.video:
+                raise RuntimeError(f"No video stream in {path!r}")
             stream = container.streams.video[0]
             w, h, fps, n_frames, _codec, _pix = _stream_basics(stream)
             try:
@@ -281,6 +283,7 @@ def decode_video_frames(container, stream, deinterlace: str = "auto", log=None):
             except (av.error.BlockingIOError, av.error.EOFError):
                 return
 
+    first_frame = None
     try:
         for frame in container.decode(stream):
             if log and not logged and getattr(frame, "interlaced_frame", False):
@@ -290,7 +293,9 @@ def decode_video_frames(container, stream, deinterlace: str = "auto", log=None):
                 )
                 logged = True
             if graph is None:
+                first_frame = frame
                 graph = _make_deint_graph(frame, time_base, deint)
+                first_frame = None
             graph.push(frame)
             yield from _drain()
         if graph is not None:
@@ -300,6 +305,8 @@ def decode_video_frames(container, stream, deinterlace: str = "auto", log=None):
         # If the filter graph can't be built/run for this stream, fall back to
         # undecorated frames rather than failing the whole conversion.
         if graph is None:
+            if first_frame is not None:
+                yield first_frame
             yield from container.decode(stream)
         else:
             raise
@@ -814,49 +821,51 @@ def probe_video_row(path: str, row: dict[str, str] | None = None) -> dict[str, s
 
     try:
         container = av.open(path)
-        vs = container.streams.video[0] if container.streams.video else None
-        fps = 0.0
-        vw = vh = 0
-        nframes = 0
-        codec_name = ""
-        if vs:
-            vw, vh, fps, nframes, codec_name, _pix = _stream_basics(vs)
-
-        if vs and (not (vw and vh) or not fps or not codec_name):
-            # Default probe was too shallow — retry with a deeper one.
-            container.close()
-            container = av.open(path, options=_DEEP_PROBE_OPTS)
+        try:
             vs = container.streams.video[0] if container.streams.video else None
+            fps = 0.0
+            vw = vh = 0
+            nframes = 0
+            codec_name = ""
             if vs:
-                w2, h2, fps2, n2, c2, _ = _stream_basics(vs)
-                vw = vw or w2
-                vh = vh or h2
-                fps = fps or fps2
-                nframes = nframes or n2
-                codec_name = codec_name or c2
+                vw, vh, fps, nframes, codec_name, _pix = _stream_basics(vs)
 
-        if vs:
-            row["resolution"] = f"{vw}\u00d7{vh}" if vw and vh else ""
-            row["codec"] = codec_name
-            if fps:
-                row["fps"] = str(int(fps)) if fps == int(fps) else f"{fps:.3f}"
+            if vs and (not (vw and vh) or not fps or not codec_name):
+                # Default probe was too shallow — retry with a deeper one.
+                container.close()
+                container = av.open(path, options=_DEEP_PROBE_OPTS)
+                vs = container.streams.video[0] if container.streams.video else None
+                if vs:
+                    w2, h2, fps2, n2, c2, _ = _stream_basics(vs)
+                    vw = vw or w2
+                    vh = vh or h2
+                    fps = fps or fps2
+                    nframes = nframes or n2
+                    codec_name = codec_name or c2
+
+            if vs:
+                row["resolution"] = f"{vw}\u00d7{vh}" if vw and vh else ""
+                row["codec"] = codec_name
+                if fps:
+                    row["fps"] = str(int(fps)) if fps == int(fps) else f"{fps:.3f}"
+                else:
+                    row["fps"] = ""
+                if nframes > 0:
+                    row["frames"] = str(nframes)
+            if container.duration:
+                secs = container.duration / av.time_base
+                mins, s = divmod(int(secs), 60)
+                hrs, mins = divmod(mins, 60)
+                if hrs:
+                    row["duration"] = f"{hrs}:{mins:02d}:{s:02d}"
+                else:
+                    row["duration"] = f"{mins}:{s:02d}"
+                if not row.get("frames") and fps > 0:
+                    row["frames"] = str(int(round(secs * fps)))
             else:
-                row["fps"] = ""
-            if nframes > 0:
-                row["frames"] = str(nframes)
-        if container.duration:
-            secs = container.duration / av.time_base
-            mins, s = divmod(int(secs), 60)
-            hrs, mins = divmod(mins, 60)
-            if hrs:
-                row["duration"] = f"{hrs}:{mins:02d}:{s:02d}"
-            else:
-                row["duration"] = f"{mins}:{s:02d}"
-            if not row.get("frames") and fps > 0:
-                row["frames"] = str(int(round(secs * fps)))
-        else:
-            row["duration"] = ""
-        container.close()
+                row["duration"] = ""
+        finally:
+            container.close()
     except Exception:
         row.setdefault("resolution", "")
         row.setdefault("codec", "")
@@ -1033,110 +1042,112 @@ def probe_video_metadata(path: str) -> dict[str, str]:
 
     result: dict[str, str] = {}
     try:
-        container = av.open(path)
-        result["Format"] = container.format.long_name or container.format.name
+        with av.open(path) as container:
+            result["Format"] = container.format.long_name or container.format.name
 
-        if container.duration:
-            secs = container.duration / av.time_base
-            mins, s = divmod(int(secs), 60)
-            hrs, mins = divmod(mins, 60)
-            if hrs:
-                result["Duration"] = f"{hrs}:{mins:02d}:{s:02d}"
-            else:
-                result["Duration"] = f"{mins}:{s:02d}"
-            result["Duration (s)"] = f"{secs:.2f}"
-
-        if container.bit_rate:
-            mbps = container.bit_rate / 1_000_000
-            result["Bitrate"] = f"{mbps:.2f} Mbps"
-
-        for meta_key, meta_val in container.metadata.items():
-            result[f"meta:{meta_key}"] = str(meta_val)
-
-        deep_streams: list | None = None
-        for i, stream in enumerate(container.streams.video):
-            pfx = "Video" if i == 0 else f"Video[{i}]"
-            sw, sh, fps, sframes, codec_name, pix_fmt = _stream_basics(stream)
-            if codec_name:
-                result[f"{pfx} codec"] = codec_name
-            try:
-                long = stream.codec_context.codec.long_name
-                if long:
-                    result[f"{pfx} codec (long)"] = long
-            except (AttributeError, av.error.FFmpegError):
-                pass
-            try:
-                profile = stream.codec_context.profile
-            except (AttributeError, av.error.FFmpegError):
-                profile = None
-
-            if i == 0 and (not (sw and sh) or not fps or not codec_name):
-                # Default probe didn't surface enough — re-open with a deep
-                # libavformat probe and pull fresh basics.  PyAV bundles
-                # libavformat, so we don't need ffprobe.
-                if deep_streams is None:
-                    try:
-                        deep = av.open(path, options=_DEEP_PROBE_OPTS)
-                        deep_streams = list(deep.streams.video)
-                        deep.close()
-                    except Exception:
-                        deep_streams = []
-                if i < len(deep_streams):
-                    dw, dh, dfps, dn, dcodec, dpix = _stream_basics(deep_streams[i])
-                    sw = sw or dw
-                    sh = sh or dh
-                    fps = fps or dfps
-                    sframes = sframes or dn
-                    if dcodec and not result.get(f"{pfx} codec"):
-                        result[f"{pfx} codec"] = dcodec
-                    if dpix and not pix_fmt:
-                        pix_fmt = dpix
-
-            if sw and sh:
-                result[f"{pfx} resolution"] = f"{sw}\u00d7{sh}"
-                if i == 0:
-                    meta = {}
-                    try:
-                        meta.update({str(k): str(v) for k, v in (container.metadata or {}).items()})
-                    except Exception:
-                        pass
-                    try:
-                        meta.update({str(k): str(v) for k, v in (stream.metadata or {}).items()})
-                    except Exception:
-                        pass
-                    _put_pixel_aspect(
-                        result,
-                        resolve_detected(
-                            optical_from_mapping(meta),
-                            stream_sample_aspect(stream),
-                            int(sw),
-                            int(sh),
-                        ),
-                    )
-            if pix_fmt:
-                result[f"{pfx} pix_fmt"] = pix_fmt
-            if fps:
-                if fps == int(fps):
-                    result[f"{pfx} fps"] = str(int(fps))
+            if container.duration:
+                secs = container.duration / av.time_base
+                mins, s = divmod(int(secs), 60)
+                hrs, mins = divmod(mins, 60)
+                if hrs:
+                    result["Duration"] = f"{hrs}:{mins:02d}:{s:02d}"
                 else:
-                    result[f"{pfx} fps"] = f"{fps:.3f}"
-            if sframes:
-                result[f"{pfx} frames"] = str(sframes)
-            if profile:
-                result[f"{pfx} profile"] = profile
+                    result["Duration"] = f"{mins}:{s:02d}"
+                result["Duration (s)"] = f"{secs:.2f}"
 
-        if container.streams.video:
+            if container.bit_rate:
+                mbps = container.bit_rate / 1_000_000
+                result["Bitrate"] = f"{mbps:.2f} Mbps"
+
+            for meta_key, meta_val in container.metadata.items():
+                result[f"meta:{meta_key}"] = str(meta_val)
+
+            deep_basics: list[tuple[int, int, float, int, str, str]] | None = None
+            for i, stream in enumerate(container.streams.video):
+                pfx = "Video" if i == 0 else f"Video[{i}]"
+                sw, sh, fps, sframes, codec_name, pix_fmt = _stream_basics(stream)
+                if codec_name:
+                    result[f"{pfx} codec"] = codec_name
+                try:
+                    long = stream.codec_context.codec.long_name
+                    if long:
+                        result[f"{pfx} codec (long)"] = long
+                except (AttributeError, av.error.FFmpegError):
+                    pass
+                try:
+                    profile = stream.codec_context.profile
+                except (AttributeError, av.error.FFmpegError):
+                    profile = None
+
+                if i == 0 and (not (sw and sh) or not fps or not codec_name):
+                    # Default probe didn't surface enough — re-open with a deep
+                    # libavformat probe and pull fresh basics before closing.
+                    if deep_basics is None:
+                        try:
+                            with av.open(path, options=_DEEP_PROBE_OPTS) as deep:
+                                deep_basics = [_stream_basics(s) for s in deep.streams.video]
+                        except Exception:
+                            deep_basics = []
+                    if i < len(deep_basics):
+                        dw, dh, dfps, dn, dcodec, dpix = deep_basics[i]
+                        sw = sw or dw
+                        sh = sh or dh
+                        fps = fps or dfps
+                        sframes = sframes or dn
+                        if dcodec and not result.get(f"{pfx} codec"):
+                            result[f"{pfx} codec"] = dcodec
+                        if dpix and not pix_fmt:
+                            pix_fmt = dpix
+
+                if sw and sh:
+                    result[f"{pfx} resolution"] = f"{sw}\u00d7{sh}"
+                    if i == 0:
+                        meta = {}
+                        try:
+                            meta.update(
+                                {str(k): str(v) for k, v in (container.metadata or {}).items()}
+                            )
+                        except Exception:
+                            pass
+                        try:
+                            meta.update(
+                                {str(k): str(v) for k, v in (stream.metadata or {}).items()}
+                            )
+                        except Exception:
+                            pass
+                        _put_pixel_aspect(
+                            result,
+                            resolve_detected(
+                                optical_from_mapping(meta),
+                                stream_sample_aspect(stream),
+                                int(sw),
+                                int(sh),
+                            ),
+                        )
+                if pix_fmt:
+                    result[f"{pfx} pix_fmt"] = pix_fmt
+                if fps:
+                    if fps == int(fps):
+                        result[f"{pfx} fps"] = str(int(fps))
+                    else:
+                        result[f"{pfx} fps"] = f"{fps:.3f}"
+                if sframes:
+                    result[f"{pfx} frames"] = str(sframes)
+                if profile:
+                    result[f"{pfx} profile"] = profile
+
+            has_video = bool(container.streams.video)
+
+            for i, stream in enumerate(container.streams.audio):
+                pfx = "Audio" if i == 0 else f"Audio[{i}]"
+                result[f"{pfx} codec"] = stream.codec_context.name
+                result[f"{pfx} sample_rate"] = f"{stream.codec_context.sample_rate} Hz"
+                result[f"{pfx} channels"] = str(stream.codec_context.channels)
+
+        if has_video:
             interlaced = detect_interlaced(path)
             if interlaced is not None:
                 result["Video scan"] = "Interlaced" if interlaced else "Progressive"
-
-        for i, stream in enumerate(container.streams.audio):
-            pfx = "Audio" if i == 0 else f"Audio[{i}]"
-            result[f"{pfx} codec"] = stream.codec_context.name
-            result[f"{pfx} sample_rate"] = f"{stream.codec_context.sample_rate} Hz"
-            result[f"{pfx} channels"] = str(stream.codec_context.channels)
-
-        container.close()
     except Exception as e:
         result["error"] = str(e)
     return result

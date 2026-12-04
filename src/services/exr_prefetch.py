@@ -8,6 +8,7 @@ window is kept hot too so step-back is instant.
 
 from __future__ import annotations
 
+import weakref
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -15,7 +16,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 import numpy as np
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
-from ..core.exr_io import image_header_size, read_exr, read_image_preview
+from ..core.exr_io import read_exr, read_image_preview
 from ..core.preview_proxy import get_preview_cache, preview_cache_key
 from .cache_prefs import DEFAULT_LOOKBACK_RATIO
 from .frame_cache import FrameCache
@@ -83,11 +84,7 @@ def _read_exr_frame(
             if hit is not None:
                 rgb = hit
                 draft = None
-                try:
-                    src_w, src_h = image_header_size(path)
-                    reduced = int(hit.shape[1]) < src_w - 1 or int(hit.shape[0]) < src_h - 1
-                except Exception:
-                    reduced = True
+                reduced = True
             else:
 
                 def _emit_source(source_rgb: np.ndarray) -> None:
@@ -189,6 +186,7 @@ class ExrPrefetchService(QObject):
     def shutdown(self) -> None:
         self._closed = True
         self._generation += 1
+        self._kick_timer.stop()
         self._queue.clear()
         self._queued.clear()
         for fut in self._inflight.values():
@@ -355,11 +353,9 @@ class ExrPrefetchService(QObject):
             return
         gen = self._generation
         capacity = self._cache_capacity()
-        cached_count = len(self._cache.cached_frames())
-        while len(self._inflight) < self._max_workers and self._queue:
+        max_slots = min(self._max_workers, capacity)
+        while len(self._inflight) < max_slots and self._queue:
             if gen != self._generation:
-                return
-            if cached_count + len(self._inflight) >= capacity:
                 return
             frame = self._queue.popleft()
             self._queued.discard(frame)
@@ -373,9 +369,18 @@ class ExrPrefetchService(QObject):
             if want_draft:
                 self._draft_once = False
             reduced_flag: dict[str, bool] = {"reduced": True}
+            # Weak ref: worker threads must never hold the last reference to
+            # this QObject (and its child QTimer), or it can die off-thread.
+            ref = weakref.ref(self)
             on_draft = None
             if want_draft:
-                on_draft = lambda rgb, fr=frame, g=gen: self._emit_draft(fr, rgb, g)  # noqa: E731
+
+                def _draft(rgb: np.ndarray, fr: int = frame, g: int = gen, ref=ref) -> None:
+                    svc = ref()
+                    if svc is not None:
+                        svc._emit_draft(fr, rgb, g)
+
+                on_draft = _draft
             fut = self._pool.submit(
                 _read_exr_frame,
                 path,
@@ -386,9 +391,19 @@ class ExrPrefetchService(QObject):
                 reduced_flag,
             )
             self._inflight[frame] = fut
-            fut.add_done_callback(
-                lambda f, fr=frame, g=gen, flag=reduced_flag: self._on_done(fr, f, g, flag)
-            )
+
+            def _done(
+                f: Future,
+                fr: int = frame,
+                g: int = gen,
+                ref=ref,
+                flag: dict[str, bool] = reduced_flag,
+            ) -> None:
+                svc = ref()
+                if svc is not None:
+                    svc._on_done(fr, f, g, flag)
+
+            fut.add_done_callback(_done)
 
     def set_frame_transform(self, transform: FrameTransform | None) -> None:
         """Replace the worker-thread transform.
@@ -444,6 +459,16 @@ class ExrPrefetchService(QObject):
         rgb = payload if isinstance(payload, np.ndarray) else None
         self._inflight.pop(frame, None)
         if generation != self._generation:
+            if (
+                not self._closed
+                and not self._paused
+                and frame == self._current
+                and frame in self._frame_set
+                and not self._cache.contains(frame)
+                and frame not in self._queued
+            ):
+                self._queue.append(frame)
+                self._queued.add(frame)
             self._schedule_kick()
             return
         had_sample_before = self._cache.estimate_frame_bytes() > 0

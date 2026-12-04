@@ -655,37 +655,40 @@ class OcioConfigPanel(QGroupBox):
     def _on_source_changed(self, _idx: int) -> None:
         # Qt emits activated right after this for a user pick. A programmatic
         # change has no activation to consume the flag, so it expires on the
-        # next event-loop turn.
+        # next event-loop turn — scheduled *after* any modal QFileDialog returns
+        # so the dialog's nested event loop does not clear the flag early.
         self._change_handled = True
-        QTimer.singleShot(0, self, self._clear_change_handled)
-        # Disabled (incompatible) rows should not be selectable; if Qt still
-        # delivers the change, bounce back to the previous enabled index.
-        if not self._combo_item_is_enabled(_idx):
-            self._source_combo.blockSignals(True)
-            self._source_combo.setCurrentIndex(self._prev_index)
-            self._source_combo.blockSignals(False)
-            return
-
-        source = self.current_source_key()
-        if source == OCIO_SOURCE_FILE:
-            path, _ = QFileDialog.getOpenFileName(
-                self,
-                "OCIO config file",
-                self._file_path or "",
-                "OCIO (*.ocio);;All (*.*)",
-            )
-            if path:
-                self._file_path = path
-                self._settings.setValue("ocio/file_path", path)
-                self._update_custom_label()
-                self._prev_index = self._source_combo.currentIndex()
-                self._settings.setValue("ocio/source", source)
-                self.config_changed.emit()
-            else:
+        try:
+            # Disabled (incompatible) rows should not be selectable; if Qt still
+            # delivers the change, bounce back to the previous enabled index.
+            if not self._combo_item_is_enabled(_idx):
                 self._source_combo.blockSignals(True)
                 self._source_combo.setCurrentIndex(self._prev_index)
                 self._source_combo.blockSignals(False)
-        else:
-            self._prev_index = self._source_combo.currentIndex()
-            self._settings.setValue("ocio/source", source)
-            self.config_changed.emit()
+                return
+
+            source = self.current_source_key()
+            if source == OCIO_SOURCE_FILE:
+                path, _ = QFileDialog.getOpenFileName(
+                    self,
+                    "OCIO config file",
+                    self._file_path or "",
+                    "OCIO (*.ocio);;All (*.*)",
+                )
+                if path:
+                    self._file_path = path
+                    self._settings.setValue("ocio/file_path", path)
+                    self._update_custom_label()
+                    self._prev_index = self._source_combo.currentIndex()
+                    self._settings.setValue("ocio/source", source)
+                    self.config_changed.emit()
+                else:
+                    self._source_combo.blockSignals(True)
+                    self._source_combo.setCurrentIndex(self._prev_index)
+                    self._source_combo.blockSignals(False)
+            else:
+                self._prev_index = self._source_combo.currentIndex()
+                self._settings.setValue("ocio/source", source)
+                self.config_changed.emit()
+        finally:
+            QTimer.singleShot(0, self, self._clear_change_handled)

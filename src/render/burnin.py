@@ -76,32 +76,15 @@ def composite_burnin(
     frame_u16: np.ndarray,
     overlay_u8: np.ndarray,
 ) -> np.ndarray:
-    """Composite a uint8 RGBA overlay onto an rgb48 (uint16) frame via OIIO.
+    """Composite a straight uint8 RGBA overlay onto an rgb48 (uint16) frame.
 
-    Uses ``ImageBufAlgo.over()`` for correct alpha-over compositing.
     Returns a new uint16 array (h, w, 3).
     """
-    import OpenImageIO as oiio
-
-    h, w = frame_u16.shape[:2]
-
-    fg_spec = oiio.ImageSpec(w, h, 4, oiio.FLOAT)
-    fg_buf = oiio.ImageBuf(fg_spec)
-    fg_buf.set_pixels(oiio.ROI.All, overlay_u8.astype(np.float32) / 255.0)
-
-    bg_spec = oiio.ImageSpec(w, h, 4, oiio.FLOAT)
-    bg_buf = oiio.ImageBuf(bg_spec)
-    frame_f = frame_u16.astype(np.float32) / 65535.0
-    rgba = np.concatenate([frame_f, np.ones((h, w, 1), dtype=np.float32)], axis=-1)
-    bg_buf.set_pixels(oiio.ROI.All, rgba)
-
-    result_buf = oiio.ImageBufAlgo.over(fg_buf, bg_buf)
-
-    pixels = result_buf.get_pixels(oiio.FLOAT)
-    if pixels is None:
-        raise RuntimeError(f"OIIO over() returned no pixels: {result_buf.geterror()}")
-    rgb = pixels[:, :, :3]
-    return np.clip(rgb * 65535.0, 0.0, 65535.0).astype(np.uint16)
+    a = overlay_u8[..., 3:4].astype(np.float32) * np.float32(1.0 / 255.0)
+    fg = overlay_u8[..., :3].astype(np.float32) * np.float32(257.0)
+    out = fg * a + frame_u16.astype(np.float32) * (np.float32(1.0) - a)
+    np.clip(np.rint(out, out=out), 0.0, 65535.0, out=out)
+    return out.astype(np.uint16)
 
 
 # ---------------------------------------------------------------------------

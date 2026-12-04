@@ -258,6 +258,7 @@ def _paint_slate(
             | int(Qt.AlignmentFlag.AlignLeft)
             | int(Qt.TextFlag.TextWordWrap)
         )
+        p.setFont(vfont)
         rect = QRectF(value_col_x, yfr + row_pad_v, value_col_w, 1e6)
         bound = p.boundingRect(rect, flags, value)
 
