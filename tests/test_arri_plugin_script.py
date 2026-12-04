@@ -76,7 +76,7 @@ def test_lfs_pulls_only_runtime_platform_and_mxf_source() -> None:
     module = _load()
     patterns = module.lfs_include_patterns("macos-arm64-clang1200")
     assert patterns == [
-        "vendor/arri/image-sdk/9.2.0/macos-arm64-clang1200/**",
+        "vendor/arri/image-sdk/9.2.1/macos-arm64-clang1200/**",
         "vendor/arri/mxf-library/**",
     ]
     assert not any("test-media" in p or "docs" in p for p in patterns)
