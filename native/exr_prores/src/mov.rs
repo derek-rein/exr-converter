@@ -1,6 +1,10 @@
 //! Minimal QuickTime MOV writer for intra-only ProRes (ap4h / ap4x).
 //!
-//! Layout: `[ftyp][mdat][moov]` with moov-at-end. Sample entry is a plain
+//! Layout: `[ftyp][wide][mdat][moov]` with moov-at-end. The 8-byte `wide`
+//! atom reserves room so that, past 4 GiB, `finish` can rewrite it plus the
+//! 8-byte `mdat` header as one 16-byte extended-size `mdat` header without
+//! moving sample data (QuickTime's convention). Each sample is its own chunk;
+//! chunk offsets go in `stco`, or `co64` when any offset passes 4 GiB. Sample entry is a plain
 //! VisualSampleEntry plus an explicit `colr`/`nclc` tag (oxideav docs warn
 //! that unknown 4444 colour metadata can break some NLE decoders). The tag
 //! codes come from the caller so they match the destination colour space;
@@ -35,6 +39,9 @@ pub struct ProResMovWriter {
     /// Absolute file offsets of each sample start.
     sample_offsets: Vec<u64>,
     sample_sizes: Vec<u32>,
+    /// Offset of the 8-byte `wide` placeholder right before `mdat`.
+    wide_pos: u64,
+    /// Offset of the 8-byte `mdat` header (`wide_pos + 8`).
     mdat_size_pos: u64,
     closed: bool,
 }
@@ -71,11 +78,13 @@ impl ProResMovWriter {
         let mut file = File::create(path)?;
         write_ftyp(&mut file)?;
 
-        // mdat header: size placeholder (patched in finish), type 'mdat'.
+        // 'wide' placeholder, then the mdat header: size patched in finish.
+        let wide_pos = file.stream_position()?;
+        file.write_all(&8u32.to_be_bytes())?;
+        file.write_all(b"wide")?;
         let mdat_size_pos = file.stream_position()?;
         file.write_all(&0u32.to_be_bytes())?;
         file.write_all(b"mdat")?;
-        let _mdat_data_start = file.stream_position()?;
 
         Ok(Self {
             file,
@@ -87,6 +96,7 @@ impl ProResMovWriter {
             color,
             sample_offsets: Vec::new(),
             sample_sizes: Vec::new(),
+            wide_pos,
             mdat_size_pos,
             closed: false,
         })
@@ -130,14 +140,18 @@ impl ProResMovWriter {
 
         let mdat_end = self.file.stream_position()?;
         let mdat_size = mdat_end - self.mdat_size_pos;
-        if mdat_size > u32::MAX as u64 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "mdat exceeds 4 GiB (co64 not implemented)",
-            ));
+        if mdat_size <= u32::MAX as u64 {
+            self.file.seek(SeekFrom::Start(self.mdat_size_pos))?;
+            self.file.write_all(&(mdat_size as u32).to_be_bytes())?;
+        } else {
+            // Over 4 GiB: turn 'wide' + 'mdat' into one 16-byte extended
+            // header (size = 1, type, u64 largesize). Sample data stays put.
+            let large_size = mdat_end - self.wide_pos;
+            self.file.seek(SeekFrom::Start(self.wide_pos))?;
+            self.file.write_all(&1u32.to_be_bytes())?;
+            self.file.write_all(b"mdat")?;
+            self.file.write_all(&large_size.to_be_bytes())?;
         }
-        self.file.seek(SeekFrom::Start(self.mdat_size_pos))?;
-        self.file.write_all(&(mdat_size as u32).to_be_bytes())?;
         self.file.seek(SeekFrom::Start(mdat_end))?;
 
         write_moov(
@@ -314,11 +328,11 @@ fn write_moov(
         append_full_box(&mut stbl, b"stts", 0, 0, &stts);
     }
     {
-        // stsc — one chunk, all samples
+        // stsc — one sample per chunk
         let mut stsc = Vec::new();
         stsc.extend_from_slice(&1u32.to_be_bytes());
         stsc.extend_from_slice(&1u32.to_be_bytes()); // first_chunk
-        stsc.extend_from_slice(&n.to_be_bytes()); // samples_per_chunk
+        stsc.extend_from_slice(&1u32.to_be_bytes()); // samples_per_chunk
         stsc.extend_from_slice(&1u32.to_be_bytes()); // sample_description_index
         append_full_box(&mut stbl, b"stsc", 0, 0, &stsc);
     }
@@ -333,18 +347,20 @@ fn write_moov(
         append_full_box(&mut stbl, b"stsz", 0, 0, &stsz);
     }
     {
-        // stco — single chunk at first sample offset
-        let mut stco = Vec::new();
-        stco.extend_from_slice(&1u32.to_be_bytes());
-        let chunk_off = sample_offsets[0];
-        if chunk_off > u32::MAX as u64 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "chunk offset exceeds 4 GiB",
-            ));
+        // stco (32-bit) or co64 (64-bit) — one chunk per sample
+        let need_co64 = sample_offsets.iter().any(|&o| o > u32::MAX as u64);
+        let width_bytes = if need_co64 { 8 } else { 4 };
+        let mut co = Vec::with_capacity(4 + sample_offsets.len() * width_bytes);
+        co.extend_from_slice(&n.to_be_bytes());
+        for &off in sample_offsets {
+            if need_co64 {
+                co.extend_from_slice(&off.to_be_bytes());
+            } else {
+                co.extend_from_slice(&(off as u32).to_be_bytes());
+            }
         }
-        stco.extend_from_slice(&(chunk_off as u32).to_be_bytes());
-        append_full_box(&mut stbl, b"stco", 0, 0, &stco);
+        let typ = if need_co64 { b"co64" } else { b"stco" };
+        append_full_box(&mut stbl, typ, 0, 0, &co);
     }
     // stss — all samples are sync (ProRes intra)
     {
@@ -426,4 +442,139 @@ fn append_full_box(buf: &mut Vec<u8>, typ: &[u8; 4], version: u8, flags: u32, bo
 
 fn append_full_box_to(buf: &mut Vec<u8>, typ: &[u8; 4], version: u8, flags: u32, body: &[u8]) {
     append_full_box(buf, typ, version, flags, body);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+
+    const COLOR: NclcColor = NclcColor {
+        primaries: 2,
+        transfer: 2,
+        matrix: 2,
+    };
+
+    fn be32(b: &[u8]) -> u32 {
+        u32::from_be_bytes(b[..4].try_into().unwrap())
+    }
+
+    fn be64(b: &[u8]) -> u64 {
+        u64::from_be_bytes(b[..8].try_into().unwrap())
+    }
+
+    /// Top-level atoms as (type, offset, total size).
+    fn top_level(path: &Path) -> Vec<([u8; 4], u64, u64)> {
+        let mut f = File::open(path).unwrap();
+        let len = f.metadata().unwrap().len();
+        let mut out = Vec::new();
+        let mut pos = 0u64;
+        while pos < len {
+            f.seek(SeekFrom::Start(pos)).unwrap();
+            let mut hdr = [0u8; 16];
+            f.read_exact(&mut hdr[..8]).unwrap();
+            let typ: [u8; 4] = hdr[4..8].try_into().unwrap();
+            let mut size = u64::from(be32(&hdr));
+            if size == 1 {
+                f.read_exact(&mut hdr[8..16]).unwrap();
+                size = be64(&hdr[8..]);
+            }
+            assert!(size >= 8, "bad atom size at {pos}");
+            out.push((typ, pos, size));
+            pos += size;
+        }
+        assert_eq!(pos, len, "atoms do not tile the file");
+        out
+    }
+
+    fn read_moov(path: &Path, atoms: &[([u8; 4], u64, u64)]) -> Vec<u8> {
+        let (_, off, size) = *atoms.iter().find(|a| &a.0 == b"moov").unwrap();
+        let mut f = File::open(path).unwrap();
+        f.seek(SeekFrom::Start(off)).unwrap();
+        let mut buf = vec![0u8; size as usize];
+        f.read_exact(&mut buf).unwrap();
+        buf
+    }
+
+    /// Chunk offsets from the stco or co64 box inside moov.
+    fn chunk_offsets(moov: &[u8]) -> (&'static str, Vec<u64>) {
+        for (name, w) in [("stco", 4usize), ("co64", 8usize)] {
+            if let Some(i) = moov.windows(4).position(|x| x == name.as_bytes()) {
+                let n = be32(&moov[i + 8..]) as usize;
+                let base = i + 12;
+                let offs = (0..n)
+                    .map(|k| {
+                        let p = base + k * w;
+                        if w == 4 {
+                            u64::from(be32(&moov[p..]))
+                        } else {
+                            be64(&moov[p..])
+                        }
+                    })
+                    .collect();
+                return (name, offs);
+            }
+        }
+        panic!("no stco/co64");
+    }
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("exr_prores_mov_{}_{name}", std::process::id()))
+    }
+
+    #[test]
+    fn small_file_uses_wide_mdat_and_stco() {
+        let path = tmp("small.mov");
+        let mut w =
+            ProResMovWriter::create(&path, 16, 16, 24, 1, *b"ap4h", COLOR).unwrap();
+        w.write_sample(&[1u8; 100]).unwrap();
+        w.write_sample(&[2u8; 50]).unwrap();
+        w.finish().unwrap();
+
+        let atoms = top_level(&path);
+        let types: Vec<_> = atoms.iter().map(|a| a.0).collect();
+        assert_eq!(types, vec![*b"ftyp", *b"wide", *b"mdat", *b"moov"]);
+        assert_eq!(atoms[1].2, 8);
+        assert_eq!(atoms[2].2, 8 + 150);
+
+        let moov = read_moov(&path, &atoms);
+        let (kind, offs) = chunk_offsets(&moov);
+        assert_eq!(kind, "stco");
+        let data = atoms[2].1 + 8;
+        assert_eq!(offs, vec![data, data + 100]);
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn over_4gib_uses_extended_mdat_and_co64() {
+        let path = tmp("large.mov");
+        let mut w =
+            ProResMovWriter::create(&path, 16, 16, 24, 1, *b"ap4h", COLOR).unwrap();
+        w.write_sample(&[1u8; 64]).unwrap();
+        // Skip past 4 GiB without writing it (sparse file), then add a sample.
+        let gap = u64::from(u32::MAX) + 4096;
+        w.file.seek(SeekFrom::Current(gap as i64)).unwrap();
+        w.write_sample(&[2u8; 64]).unwrap();
+        w.finish().unwrap();
+
+        let atoms = top_level(&path);
+        let types: Vec<_> = atoms.iter().map(|a| a.0).collect();
+        // 'wide' was folded into a 16-byte extended mdat header.
+        assert_eq!(types, vec![*b"ftyp", *b"mdat", *b"moov"]);
+        let (_, mdat_off, mdat_size) = atoms[1];
+        assert!(mdat_size > u64::from(u32::MAX));
+        let mut f = File::open(&path).unwrap();
+        f.seek(SeekFrom::Start(mdat_off)).unwrap();
+        let mut hdr = [0u8; 16];
+        f.read_exact(&mut hdr).unwrap();
+        assert_eq!(be32(&hdr), 1);
+
+        let moov = read_moov(&path, &atoms);
+        let (kind, offs) = chunk_offsets(&moov);
+        assert_eq!(kind, "co64");
+        let data = mdat_off + 16;
+        assert_eq!(offs, vec![data, data + 64 + gap]);
+        assert!(offs[1] > u64::from(u32::MAX));
+        std::fs::remove_file(&path).ok();
+    }
 }
