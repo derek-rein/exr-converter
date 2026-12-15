@@ -63,9 +63,15 @@ Summary of constraints that affect this project (not a substitute for the legal 
   documentation.
 - End-user distribution must include required **EULA** language protecting RED
   (no reverse engineering, ownership, disclaimers, liability limits, etc.).
-- Pure open-source licenses can conflict with those mandatory end-user
-  restrictions. Practical options: optional/offline install of redistributables,
-  clear docs, and a product EULA when shipping binaries that include RED libs.
+- Release binaries ship [`EULA.txt`](https://github.com/derek-rein/exr-converter/blob/main/EULA.txt),
+  the end-user agreement RED's SDK License Agreement section 1.4 requires:
+  limited right to use with no redistribution outside the user's organization,
+  no reverse engineering, other RED software under its own EULA, supplier
+  ownership, supplier warranty disclaimer, and a supplier liability limit, plus
+  export and U.S. Government terms. The Windows installer shows it for
+  acceptance. The source stays under the EXR Converter Community License
+  (`LICENSE`). Check `EULA.txt` against the current RED agreement on each SDK
+  upgrade.
 
 **Do not commit the R3D SDK tree into the public git repository.** The R3D bridge source is **not** in this public repo: it is proprietary
 (Medeu Global LLC) and lives in the private `derek-rein/r3d-sdk-private` repo

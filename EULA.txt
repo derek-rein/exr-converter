@@ -1,0 +1,188 @@
+EXR Converter End User License Agreement (Official Release Binaries)
+Version 1.0
+
+Copyright (c) 2026 Medeu Global LLC
+
+------------------------------------------------------------------------------
+PLAIN-LANGUAGE SUMMARY (not part of the agreement; the terms below control)
+
+  - This covers the official installers and apps (macOS DMG, Windows
+    setup, Linux AppImage, tarball, and RPM) from vfx.systems or the
+    project's GitHub Releases.
+  - Anyone may use them for free, for any work, commercial or not, on as
+    many machines as You or Your organization own or control.
+  - They may include camera vendor libraries (for example RED and
+    Blackmagic RAW). Those vendors require the terms below: do not resell
+    or re-share the installers outside Your organization, and do not
+    reverse engineer the vendor libraries.
+  - The source code stays under LICENSE. You can still fork it and share
+    Your own builds under LICENSE.
+  - Use at Your own risk and expense. No warranty, no liability, to the
+    fullest extent the law allows.
+------------------------------------------------------------------------------
+
+1. What this agreement covers
+
+   This agreement is between You and Medeu Global LLC ("Licensor"). It
+   covers the official compiled release binaries, installers, and packages
+   of EXR Converter that the Licensor publishes (the "Binary"), including
+   any third-party software inside them. "You" has the meaning given in
+   LICENSE.
+
+   The Binary may include third-party software that the Licensor does not
+   own, including the RED R3D SDK redistributable libraries and LUTs, the
+   Blackmagic RAW runtime libraries, other camera RAW decoder runtimes, and
+   the bridges built against those vendors' SDKs (together, "Vendor
+   Components"). The owners of the Vendor Components, and their licensors,
+   are the "Suppliers". "Your Organization", "Output", and "Model Training"
+   have the meanings given in LICENSE.
+
+   The Licensor's own source code is licensed under the EXR Converter
+   Community License (LICENSE), which also applies to the Binary. If this
+   agreement and LICENSE conflict for the Binary, this agreement controls.
+   Open-source components in the Binary stay under their own licenses
+   (THIRD_PARTY_NOTICES.md), and nothing here limits Your rights under
+   them.
+
+   By installing or using the Binary, You accept this agreement. If You do
+   not accept it, do not install or use the Binary.
+
+2. License to use
+
+   The Licensor grants You a limited, non-exclusive, non-transferable,
+   royalty-free license to install and use the Binary, for any lawful
+   purpose including commercial and professional work, on any number of
+   devices that You or Your Organization own or control, and to make
+   archival and backup copies as applicable law permits. You may share the
+   Binary within Your Organization, for example from an internal software
+   repository or deployment system.
+
+   You have no further right to reproduce or distribute the Binary.
+
+3. Restrictions
+
+   You may not, and may not allow others to:
+
+   a. distribute, sell, sublicense, rent, loan, or lease the Binary, or any
+      Vendor Component, to anyone outside Your Organization, or offer it
+      for download to them. Point others to
+      https://vfx.systems/exr-converter or the project's GitHub Releases
+      instead;
+   b. copy, extract, or use any Vendor Component separately from the
+      Binary, or add, remove, or change files in a way that changes how a
+      Vendor Component works;
+   c. reverse engineer, decompile, or disassemble any Vendor Component, or
+      attempt to discover the source code or file formats of any Vendor
+      Component, except to the extent applicable law expressly permits
+      despite this restriction;
+   d. remove or alter any copyright, trademark, or other proprietary notice
+      in the Binary;
+   e. use the Binary for Model Training, as defined in section 5 of
+      LICENSE. Using AI tools and agents to run, drive, or work with the
+      Binary is allowed, as section 5.b of LICENSE describes; or
+   f. use or export the Binary in violation of section 8.
+
+   These restrictions do not limit what You may do with the Licensor's
+   source code under LICENSE, or with open-source components under their
+   own licenses. For example, where the GNU LGPL applies, You may modify
+   and replace those libraries in the Binary, and reverse engineer the
+   Binary as needed to debug such modifications. You may build the source
+   Yourself, without Vendor Components, and share that build under
+   LICENSE.
+
+4. Other vendor software
+
+   If You need other software from a Supplier, such as RED's own
+   applications or SDKs, or the Blackmagic RAW SDK, You must get it under a
+   valid license from that Supplier and use it under that Supplier's own
+   end user license agreement. This agreement does not grant any license to
+   it.
+
+5. Ownership
+
+   The Licensor and its Suppliers keep all right, title, and interest,
+   including all intellectual property rights, in and to the Binary and the
+   Vendor Components. The Binary is licensed, not sold. All rights not
+   expressly granted are reserved. Depending on the platform, the Binary
+   may include software of RED Digital Cinema and of Blackmagic Design,
+   copyright their respective owners, used under license.
+
+   No Supplier certifies, endorses, or guarantees the performance of the
+   Binary. Supplier names and trademarks belong to their owners and appear
+   only to identify the formats the Binary supports.
+
+6. No warranty, from the Licensor or its Suppliers
+
+   TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, THE BINARY AND ALL
+   VENDOR COMPONENTS ARE PROVIDED "AS IS" AND "AS AVAILABLE", WITH ALL
+   FAULTS, AND WITHOUT WARRANTY OR CONDITION OF ANY KIND. THE LICENSOR AND
+   ITS SUPPLIERS DISCLAIM ALL WARRANTIES AND CONDITIONS, WHETHER EXPRESS,
+   IMPLIED, STATUTORY, OR OTHERWISE, INCLUDING WITHOUT LIMITATION ANY
+   WARRANTY OR CONDITION OF MERCHANTABILITY, SATISFACTORY QUALITY, FITNESS
+   FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, SYSTEM INTEGRATION,
+   ACCURACY, OR THAT THE BINARY WILL BE ERROR-FREE OR UNINTERRUPTED. You use
+   the Binary entirely at Your own risk and expense, as section 8 of
+   LICENSE describes. The Licensor and its Suppliers have no obligation to
+   provide support, maintenance, or updates.
+
+7. Limitation of liability, for the Licensor and its Suppliers
+
+   TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT AND UNDER
+   NO LEGAL THEORY, WHETHER IN CONTRACT, TORT (INCLUDING NEGLIGENCE), STRICT
+   LIABILITY, STATUTE, OR OTHERWISE, WILL THE LICENSOR OR ANY SUPPLIER, OR
+   ANY OF THEIR MEMBERS, OFFICERS, MANAGERS, EMPLOYEES, CONTRACTORS, OR
+   LICENSORS, BE LIABLE FOR ANY DAMAGES, LOSSES, COSTS, OR EXPENSES OF ANY
+   KIND, WHETHER DIRECT, INDIRECT, SPECIAL, INCIDENTAL, CONSEQUENTIAL,
+   EXEMPLARY, OR PUNITIVE, ARISING OUT OF OR RELATING TO THIS AGREEMENT,
+   THE BINARY, ANY VENDOR COMPONENT, OR ANY OUTPUT, INCLUDING WITHOUT
+   LIMITATION LOSS OR CORRUPTION OF DATA, FOOTAGE, OR RENDERS; INCORRECT
+   OUTPUT; PRODUCTION DELAYS; LOSS OF PROFITS, REVENUE, OR GOODWILL;
+   HARDWARE DAMAGE; WORK STOPPAGE; OR THE COST OF SUBSTITUTE GOODS OR
+   SERVICES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+   IF APPLICABLE LAW DOES NOT ALLOW ALL OF THIS EXCLUSION, THE TOTAL
+   LIABILITY OF THE LICENSOR AND ITS SUPPLIERS TOGETHER, FOR ALL CLAIMS, IS
+   LIMITED TO THE LOWEST AMOUNT THAT LAW PERMITS, AND IN NO CASE MORE THAN
+   FIFTY U.S. DOLLARS (US$50). Nothing in this agreement excludes or limits
+   liability that applicable law does not allow to be excluded or limited,
+   such as liability for death or personal injury caused by negligence, or
+   for fraud.
+
+8. Export and sanctions
+
+   The Binary may be subject to U.S. and other export control and sanctions
+   laws. You may not use, export, or re-export the Binary in violation of
+   those laws, including to any country, entity, or person subject to an
+   embargo or on a restricted-party list. You confirm that You are not
+   located in such a country and are not such an entity or person.
+
+9. U.S. Government end users
+
+   The Binary and its documentation are "commercial computer software" and
+   "commercial computer software documentation" as those terms are used in
+   48 C.F.R. 12.212 and 48 C.F.R. 227.7202. U.S. Government end users
+   acquire them only with the rights set out in this agreement and in
+   LICENSE, consistent with 48 C.F.R. 12.212 and 48 C.F.R. 227.7202-1
+   through 227.7202-4. The Binary may not be licensed to the U.S.
+   Government as a separate acquisition without the Licensor's and the
+   relevant Suppliers' prior written consent.
+
+10. Suppliers as beneficiaries
+
+   Each Supplier is an intended third-party beneficiary of sections 3 to 7
+   of this agreement and may enforce them for its own Vendor Components.
+
+11. Termination
+
+   This agreement ends automatically if You break it, on the same terms,
+   including the 30-day cure, as section 12 of LICENSE. When it ends, You
+   must stop using the Binary and delete all copies of it. Sections 3 and
+   5 to 12 survive termination.
+
+12. General
+
+   Section 15 of LICENSE (severability and interpretation, rights You
+   keep, reserved rights, entire agreement, and new versions) applies to
+   this agreement as well. If a Supplier's license terms require something
+   this agreement does not state, those terms apply to that Supplier's
+   Vendor Components to the extent required.

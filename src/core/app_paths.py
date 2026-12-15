@@ -240,3 +240,20 @@ def leave_read_only_install_cwd() -> Path | None:
         return None
     os.chdir(home)
     return cwd
+
+
+def read_bundled_text(name: str) -> str | None:
+    """Text of a file shipped at the app root (``LICENSE``, ``EULA.txt``), or None.
+
+    Source checkouts keep it at the repo root; Nuitka bundles ship a copy next
+    to the executable (``--include-data-files``), or in ``Contents/Resources``
+    on macOS after signing moves non-Mach-O files there.
+    """
+    candidates = [package_root_from_file(__file__, parents=2) / name]
+    candidates.extend(d / name for d in runtime_exe_dirs())
+    for path in candidates:
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+    return None

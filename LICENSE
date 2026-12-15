@@ -1,21 +1,324 @@
-MIT License
+EXR Converter Community License
+Version 1.0
 
 Copyright (c) 2026 Medeu Global LLC
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+------------------------------------------------------------------------------
+PLAIN-LANGUAGE SUMMARY (not part of the license; the terms below control)
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+  - Anyone may use EXR Converter for free: artists, freelancers, studios,
+    schools, and any other person or organization, for any VFX, media, or
+    other work, commercial or not. What you make with it is yours.
+  - Anyone may fork and modify it. Public forks keep this license, keep the
+    credits, and link back to the upstream project.
+  - Do not sell it, rebrand it, or pass it off as your own work without
+    permission.
+  - Do not use the code or docs to train AI models without permission.
+    Using AI tools to read, edit, search, or run the code or the app is fine.
+  - Use it at your own risk and expense. There is no warranty, and the
+    Licensor is not liable for anything, to the fullest extent the law
+    allows.
+  - Official release binaries can include camera vendor libraries (for
+    example RED and Blackmagic RAW). Those binaries also come under EULA.txt.
+------------------------------------------------------------------------------
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Definitions
+
+   "Licensor" means Medeu Global LLC.
+
+   "Software" means EXR Converter: the source code and documentation in the
+   official repository (https://github.com/derek-rein/exr-converter), and
+   any build of that source made by anyone.
+
+   "You" means the individual or legal entity using the Software, including
+   that entity's employees and contractors acting on its behalf.
+
+   "Your Organization" means You and every legal entity that controls, is
+   controlled by, or is under common control with You.
+
+   "Fork" means any copy of the Software, modified or not, other than an
+   unmodified copy obtained from the Licensor.
+
+   "Output" means images, video, audio, metadata, and other files You
+   create or process with the Software.
+
+   "Vendor Components" means third-party software that the Licensor does not
+   own and that is not in the official repository's source, such as the RED
+   R3D SDK redistributable libraries, the Blackmagic RAW runtime libraries,
+   other camera RAW decoder runtimes, and the bridges built against those
+   vendors' SDKs.
+
+   "Model Training" has the meaning given in section 5.
+
+2. License grant
+
+   Subject to the terms of this license, the Licensor grants You a
+   worldwide, royalty-free, non-exclusive license to:
+
+   a. use, run, install, and copy the Software, for any purpose, including
+      commercial and professional work, on any number of devices that You
+      or Your Organization own or control;
+   b. modify the Software and create Forks; and
+   c. distribute the Software and Forks, as section 3 allows.
+
+   Copyright license only covers what copyright covers. The patent license
+   is in section 7.
+
+3. Forks and distribution
+
+   a. Within Your Organization. You may modify the Software and deploy
+      private Forks across Your Organization, for example in a studio
+      pipeline, render farm, or internal tool. You need only keep this
+      license and the copyright notices in the source.
+
+   b. Outside Your Organization. If You give a copy of the Software or of a
+      Fork to anyone outside Your Organization, You must:
+
+      i.   include a copy of this license, and keep every copyright,
+           license, and attribution notice in the Software intact;
+      ii.  for a Fork, state prominently in its README or description that
+           it is a fork of EXR Converter, with a link to
+           https://github.com/derek-rein/exr-converter, and mark the files
+           You changed;
+      iii. license the Fork, including Your changes, under this same
+           license, so that everyone who receives it gets these same rights
+           and limits; and
+      iv.  distribute it free of charge, as section 4.b requires.
+
+      Official release binaries are an exception. EULA.txt limits sharing
+      them to Your Organization, because of the camera SDK vendors' terms.
+      Share the source, or Your own build of it, instead.
+
+   c. Your changes. You own the copyright in Your own changes, subject to
+      this license.
+
+   d. Contributions. If You submit a contribution (code, documentation, or
+      other material) to the official repository, You license it under this
+      license, and You also grant the Licensor a perpetual, worldwide,
+      royalty-free, irrevocable license to use, modify, and license it under
+      any other terms. You confirm that You have the right to do so. This
+      lets the Licensor grant the separate permissions described in
+      section 13.
+
+4. Credit and passing off
+
+   You may not, without the Licensor's prior written permission:
+
+   a. present the Software, a Fork, or a substantial part of either as Your
+      own original work, or remove, hide, or alter its authorship and
+      copyright notices;
+   b. sell, rent, lease, or sublicense the Software or a Fork, charge a fee
+      for a copy of either, sell a hosted service whose main offering is
+      access to the Software, or sell a product whose main value comes from
+      the Software; or
+   c. use the names "EXR Converter", "Medeu Global", or "vfx.systems", or
+      the Software's logos, to name, brand, or promote Your product, Fork,
+      or service. You may say truthfully that it is based on, or works with,
+      EXR Converter.
+
+   Charging for Your own work is allowed: VFX and media services, Output,
+   pipeline integration, installation, training, and support.
+
+5. AI model training
+
+   a. Restriction. You may not use the Software or any part of it, including
+      its source code and documentation, without the Licensor's prior
+      written permission, as training data to:
+
+      i.   train, pre-train, fine-tune, or post-train a machine learning or
+           artificial intelligence model, including a large language model
+           or code model;
+      ii.  distill, or otherwise transfer the Software's content into, the
+           weights or parameters of such a model; or
+      iii. build, publish, sell, or contribute to a dataset or corpus
+           intended for any use in (i) or (ii).
+
+      These are "Model Training". The restriction applies however You
+      obtain the Software, including from this repository, a mirror, a
+      package, an archive, or by crawling or scraping.
+
+   b. What is allowed. Using AI is not Model Training. Anyone may, without
+      asking:
+
+      i.   use AI tools and agents, of any provider, to read, explain,
+           search, index, review, edit, refactor, test, or build the code;
+      ii.  have AI tools and agents install, run, script, or drive the
+           Software, including its command line and GUI;
+      iii. place the Software in an AI tool's context, retrieval index, or
+           search index so that the tool can work on or with it; and
+      iv.  use Output for any purpose, including as training data for Your
+           own models. This section does not restrict Output.
+
+      You are not responsible for what an AI provider does with content You
+      give its tools. A provider that keeps the Software from such use and
+      uses it for Model Training needs the Licensor's permission like
+      anyone else.
+
+   c. Reservation of rights. The Licensor expressly reserves all rights to
+      Model Training and to text and data mining for Model Training. That
+      includes the reservation under Article 4(3) of Directive (EU) 2019/790
+      and any similar law. This section, published with the Software in
+      its repository and in every copy, states that reservation.
+
+   d. Permission. To ask for a Model Training permission, open an issue at
+      https://github.com/derek-rein/exr-converter or contact the Licensor
+      through https://vfx.systems.
+
+6. Third-party components
+
+   The Software uses and may include third-party open-source components,
+   such as Qt for Python (PySide6), FFmpeg (through PyAV), OpenColorIO,
+   OpenImageIO, NumPy, ONNX Runtime, and Adobe TrustMark. Each stays under
+   its own license, listed in THIRD_PARTY_NOTICES.md. Nothing in this
+   license limits Your rights under those licenses, and where they give You
+   more rights in their own components, they control for those components.
+   For example, where the GNU LGPL applies, You may modify and replace those
+   libraries, and reverse engineer the Software as needed to debug such
+   modifications.
+
+   Vendor Components are not licensed under this license. Official release
+   binaries that include Vendor Components are distributed under EULA.txt,
+   which carries the end-user terms that the vendors require, in addition
+   to this license. The Vendor Components' own license terms also apply.
+
+   This product includes DNG technology under license by Adobe.
+
+7. Patents
+
+   The Licensor grants You a license, under any patents the Licensor can
+   license that the Software necessarily infringes, to do everything with
+   the Software that this license allows. If You, or anyone acting for You,
+   claim in court that the Software infringes a patent, Your patent license
+   ends immediately.
+
+   No license is granted under any third party's patents, including patents
+   on video codecs or camera formats that the Software reads or writes.
+   Obtaining any such rights You need is Your responsibility.
+
+8. Use at your own risk and expense
+
+   You use the Software, Forks, and Output entirely at Your own risk and
+   expense. You are responsible for: choosing to use the Software;
+   installing, configuring, and running it; checking that Output is
+   accurate and fit for Your purpose, including color, frame range,
+   timecode, metadata, and image quality; keeping backups of Your source
+   media and projects; and complying with the laws and the third-party
+   licenses that apply to You and to Your media. The Licensor has no
+   obligation to provide support, maintenance, updates, or fixes.
+
+9. No warranty
+
+   TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS
+   PROVIDED "AS IS" AND "AS AVAILABLE", WITH ALL FAULTS, AND WITHOUT
+   WARRANTY OR CONDITION OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY,
+   OR OTHERWISE, INCLUDING WITHOUT LIMITATION ANY WARRANTY OR CONDITION OF
+   MERCHANTABILITY, SATISFACTORY QUALITY, FITNESS FOR A PARTICULAR PURPOSE,
+   TITLE, NON-INFRINGEMENT, ACCURACY, QUIET ENJOYMENT, OR THAT THE SOFTWARE
+   WILL BE ERROR-FREE, SECURE, OR UNINTERRUPTED, OR THAT OUTPUT WILL BE
+   CORRECT. NO ADVICE OR INFORMATION, ORAL OR WRITTEN, CREATES ANY WARRANTY.
+
+10. Limitation of liability
+
+   TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT AND UNDER
+   NO LEGAL THEORY, WHETHER IN CONTRACT, TORT (INCLUDING NEGLIGENCE), STRICT
+   LIABILITY, STATUTE, OR OTHERWISE, WILL THE LICENSOR, ITS MEMBERS,
+   MANAGERS, EMPLOYEES, CONTRACTORS, CONTRIBUTORS, OR SUPPLIERS BE LIABLE TO
+   YOU OR TO ANY THIRD PARTY FOR ANY DAMAGES, LOSSES, COSTS, OR EXPENSES OF
+   ANY KIND, WHETHER DIRECT, INDIRECT, SPECIAL, INCIDENTAL, CONSEQUENTIAL,
+   EXEMPLARY, OR PUNITIVE, ARISING OUT OF OR RELATING TO THIS LICENSE, THE
+   SOFTWARE, ANY FORK, ANY VENDOR COMPONENT, OR ANY OUTPUT. THIS INCLUDES,
+   WITHOUT LIMITATION, LOSS OR CORRUPTION OF DATA, FOOTAGE, OR RENDERS;
+   INCORRECT COLOR OR IMAGE OUTPUT; RE-RENDERS OR REWORK; PRODUCTION DELAYS
+   OR MISSED DEADLINES; LOSS OF PROFITS, REVENUE, BUSINESS, CLIENTS, OR
+   GOODWILL; HARDWARE DAMAGE; WORK STOPPAGE; AND THE COST OF SUBSTITUTE
+   GOODS OR SERVICES. THIS APPLIES EVEN IF THE LICENSOR WAS ADVISED OF THE
+   POSSIBILITY OF SUCH DAMAGES, AND EVEN IF A REMEDY FAILS OF ITS ESSENTIAL
+   PURPOSE.
+
+   IF APPLICABLE LAW DOES NOT ALLOW ALL OF THIS EXCLUSION, THE LICENSOR'S
+   TOTAL LIABILITY FOR ALL CLAIMS TOGETHER IS LIMITED TO THE LOWEST AMOUNT
+   THAT LAW PERMITS. THE SOFTWARE IS PROVIDED FREE OF CHARGE, AND THESE
+   LIMITS ARE AN ESSENTIAL BASIS OF THE LICENSOR'S DECISION TO PROVIDE IT.
+
+11. Indemnity
+
+   To the extent permitted by applicable law, You will defend, indemnify,
+   and hold harmless the Licensor and its members, managers, employees,
+   contractors, and contributors from any third-party claim, and from the
+   resulting losses, damages, and costs (including reasonable legal fees),
+   arising from: (a) a Fork, or a product that includes the Software, that
+   You distribute; (b) Your breach of this license; or (c) Your media or
+   Output infringing someone else's rights. This section
+   does not cover claims that the unmodified Software, as the Licensor
+   publishes it, infringes someone else's copyright.
+
+12. Termination
+
+   If You break this license, Your rights under it end automatically. If
+   this is the first time You have received notice of a breach from the
+   Licensor, and You stop and fix the breach within 30 days of receiving
+   that notice, Your rights are reinstated as if they had not ended.
+   Anyone who received a copy of the Software from You keeps their rights
+   if they comply with this license. Sections 4, 5, and 8 to 15 survive
+   termination.
+
+13. Other permissions
+
+   The Licensor may grant permissions beyond this license, such as Model
+   Training, commercial redistribution, or use of its trademarks, only in a
+   separate written agreement signed by the Licensor. No other conduct,
+   delay, or failure to enforce gives any such permission or waives any
+   term of this license.
+
+14. Earlier versions
+
+   EXR Converter versions 0.15.0 and earlier were released under the MIT
+   License. Copies of those versions that You already have, or obtain from
+   those releases, remain under the MIT License. Code first contributed
+   under the MIT License keeps its notice:
+
+     Copyright (c) 2026 Medeu Global LLC and contributors
+
+     Permission is hereby granted, free of charge, to any person obtaining a
+     copy of this software and associated documentation files (the
+     "Software"), to deal in the Software without restriction, including
+     without limitation the rights to use, copy, modify, merge, publish,
+     distribute, sublicense, and/or sell copies of the Software, and to
+     permit persons to whom the Software is furnished to do so, subject to
+     the following conditions:
+
+     The above copyright notice and this permission notice shall be included
+     in all copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+     OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+     MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+     IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+     CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+     TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+15. General
+
+   a. Severability and interpretation. If any part of this license is held
+      unenforceable, that part is reformed to the minimum extent necessary
+      to make it enforceable, and the rest of this license stays in effect.
+      Sections 8 to 11 are to be read, to the extent possible, in the way
+      that comes closest to an absolute disclaimer and waiver of all
+      liability.
+   b. Rights You keep. Nothing in this license limits any right You have
+      under applicable law that cannot be waived or limited by agreement,
+      including fair use, fair dealing, and consumer rights.
+   c. Reserved rights. The Licensor reserves all rights not expressly
+      granted in this license. No rights are granted by implication or
+      estoppel.
+   d. Acceptance. You accept this license by using, copying, modifying, or
+      distributing the Software. If You do not accept it, You have no right
+      to do any of those things, except as applicable law allows without a
+      license.
+   e. Entire license. This license, together with EULA.txt for official
+      release binaries, is the entire license for the Software, unless You
+      and the Licensor have signed a separate written agreement.
+   f. New versions. The Licensor may publish new versions of this license.
+      Each release of the Software states the version that applies to it,
+      and that version keeps applying to that release.

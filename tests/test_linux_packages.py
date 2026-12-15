@@ -130,6 +130,7 @@ def test_tarball_round_trip(tmp_path: Path) -> None:
     folder = out / f"exr-converter-{project_version()}"
     assert (folder / LAUNCHER_NAME).is_file()
     assert (folder / "LICENSE").is_file()
+    assert (folder / "EULA.txt").is_file()
     assert (folder / "package.py").is_file()
     with tarfile.open(archive, "r:gz") as handle:
         modes = {Path(m.name).name: m.mode for m in handle.getmembers()}
@@ -161,7 +162,9 @@ def test_rpm_installs_opt_prefix(tmp_path: Path) -> None:
         ],
         text=True,
     )
-    assert info.strip() == "exr-converter|9.9.9|x86_64|Medeu Global LLC|MIT"
+    assert info.strip() == (
+        "exr-converter|9.9.9|x86_64|Medeu Global LLC|LicenseRef-EXR-Converter-Community-1.0"
+    )
     listing = subprocess.check_output(["rpm", "-qpl", str(rpm)], text=True)
     assert "/opt/exr-converter/exr-converter\n" in listing or listing.endswith(
         "/opt/exr-converter/exr-converter\n"

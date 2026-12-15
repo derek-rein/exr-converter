@@ -13,6 +13,11 @@ rolling the `[Unreleased]` section into a versioned heading.
 
 ## [Unreleased]
 
+### Changed
+
+- **License:** EXR Converter is now under the EXR Converter Community License 1.0 instead of MIT. It stays free to use for anyone, including studios and commercial VFX and media work. Anyone can fork it; public forks keep the same license and reference this repo. Selling the app, rebranding it, or using the code as AI model training data needs written permission; using AI tools with the code or the app is fine. Versions 0.15.0 and earlier stay MIT.
+- **EULA:** official release binaries now ship `EULA.txt`, which carries the end-user terms camera SDK vendors require. The Windows installer shows it on a license page. **Help → About** has **License…** and **End user license agreement…** buttons.
+
 ## [0.15.0] - 2026-12-04
 
 ### Changed

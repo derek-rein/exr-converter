@@ -314,7 +314,12 @@ def test_about_is_one_card_with_ghost_notice_buttons(settings: QSettings) -> Non
         assert 'href="https://vfx.systems"' in text
         assert "OpenColorIO" in text and "PySide6" in text
         html = dlg.findChild(QTextBrowser).toHtml()
-        for kept in ("ACES Studio Config v4", "MIT License", "Adobe TrustMark", "DNG technology"):
+        for kept in (
+            "ACES Studio Config v4",
+            "Community License",
+            "Adobe TrustMark",
+            "DNG technology",
+        ):
             assert kept in html
         notices = [b for b in cards[0].findChildren(QPushButton) if "notice" in b.text()]
         assert len(notices) >= 2

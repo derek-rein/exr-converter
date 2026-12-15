@@ -55,6 +55,9 @@ Summary of constraints that affect this project (not a substitute for the legal 
 - You must **not** redistribute the SDK package as a whole, headers, samples,
   or documentation. Users obtain the SDK from Blackmagic Design.
 - Do **not** reverse-engineer the libraries or file format.
+- Release binaries ship [`EULA.txt`](https://github.com/derek-rein/exr-converter/blob/main/EULA.txt),
+  which passes these end-user restrictions on and names Blackmagic Design as a
+  protected supplier. Check it against your SDK's Developer License on each upgrade.
 
 **Do not commit the Blackmagic RAW SDK tree into the public git repository.**
 The BRAW bridge source is **not** in this public repo: it is proprietary

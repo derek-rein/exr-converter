@@ -258,13 +258,16 @@ class AboutDialog(QDialog):
             "GoPro Protune / GP-Log / GP-Log2, Blackmagic Film Gen 4, "
             "OPPO O-Log, and Apple Log 2.</p>"
             f"<p style='font-size:10px;'>"
-            f"MIT License &copy; {datetime.now().year} Medeu Global LLC<br><br>"
-            "Permission is hereby granted, free of charge, to any person obtaining "
-            "a copy of this software and associated documentation files, to deal in "
-            "the Software without restriction, including without limitation the "
-            "rights to use, copy, modify, merge, publish, distribute, sublicense, "
-            "and/or sell copies of the Software, subject to the above copyright "
-            "notice and this permission notice being included in all copies.</p>"
+            f"EXR Converter Community License 1.0 &copy; {datetime.now().year} "
+            "Medeu Global LLC<br><br>"
+            "Free to use for any VFX, media, or other work, including commercial "
+            "work. Anyone may fork it. Public forks keep this license and "
+            "reference the upstream project. Selling it, passing it off as your own, or using "
+            "it to train AI models requires written permission; using AI tools with "
+            "it is fine. Provided as is, at your own risk, without warranty or "
+            "liability. Official release binaries also come under the end user "
+            "license agreement (EULA.txt), which carries the terms camera SDK "
+            "vendors require. Versions 0.15.0 and earlier were MIT-licensed.</p>"
             "<p style='font-size:10px;'>"
             "This product includes DNG technology under license by Adobe. "
             "CinemaDNG frames are read by a small decoder in this app, "
@@ -273,7 +276,8 @@ class AboutDialog(QDialog):
             "<a href='https://github.com/adobe/trustmark'>Adobe TrustMark</a> (MIT) "
             "through ONNX Runtime (MIT). The TrustMark encoder model ships with the app. "
             "Notices are in THIRD_PARTY_NOTICES.md in the source tree.</p>"
-            "<p style='font-size:10px;'>Application source is MIT-licensed. "
+            "<p style='font-size:10px;'>Application source is under the EXR Converter "
+            "Community License. "
             "Optional RED Redistributable libraries and Blackmagic RAW runtime "
             "libraries (when present) remain under their proprietary SDK licenses "
             "— use the buttons below.</p>"
@@ -283,6 +287,16 @@ class AboutDialog(QDialog):
         form.setRowStretch(form.rowCount() - 1, 1)
 
         notices: list[QPushButton] = []
+        for label, file_name, tip in (
+            ("License…", "LICENSE", "EXR Converter Community License"),
+            ("End user license agreement…", "EULA.txt", "Terms for the official release binaries"),
+        ):
+            btn = QPushButton(label)
+            btn.setToolTip(tip)
+            btn.clicked.connect(
+                lambda _checked=False, t=tip, f=file_name: self._show_bundled_text(t, f)
+            )
+            notices.append(btn)
         red_btn = QPushButton("RED redistributable notice…")
         red_btn.setToolTip("End-user terms for optional RED R3D / N-RAW libraries")
         red_btn.clicked.connect(self._show_red_notice)
@@ -336,6 +350,17 @@ class AboutDialog(QDialog):
         bb.accepted.connect(dlg.accept)
         lay.addWidget(bb)
         dlg.exec()
+
+    def _show_bundled_text(self, title: str, file_name: str) -> None:
+        from ..core.app_paths import read_bundled_text
+
+        text = read_bundled_text(file_name)
+        if text is None:
+            text = (
+                f"{file_name} was not found next to the application. Read it at "
+                f"https://github.com/derek-rein/exr-converter/blob/main/{file_name}"
+            )
+        self._show_notice(title, text)
 
     def _show_red_notice(self) -> None:
         from ..core.r3d import RED_REDISTRIBUTABLE_NOTICE
