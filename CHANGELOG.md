@@ -13,6 +13,12 @@ rolling the `[Unreleased]` section into a versioned heading.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-15
+
+### Fixed
+
+- **12-bit ProRes 4444 / XQ (oxideav):** long or high-resolution encodes whose `.mov` passes 4 GiB no longer fail with `mdat exceeds 4 GiB` after every frame has been encoded. The writer now switches to a 64-bit `mdat` size and `co64` chunk offsets when the file needs them, as QuickTime does.
+
 ## [0.15.0] - 2026-12-04
 
 ### Changed
@@ -1304,7 +1310,8 @@ hardening (QImage/QBuffer; exclude PIL from bundles).
 - Releases: https://github.com/derek-rein/exr-converter/releases
 - Compare tags: `https://github.com/derek-rein/exr-converter/compare/vA.B.C...vX.Y.Z`
 
-[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/derek-rein/exr-converter/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/derek-rein/exr-converter/compare/v0.14.4...v0.15.0
 [0.14.4]: https://github.com/derek-rein/exr-converter/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/derek-rein/exr-converter/compare/v0.14.2...v0.14.3
