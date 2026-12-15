@@ -13,10 +13,16 @@ rolling the `[Unreleased]` section into a versioned heading.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-15
+
 ### Changed
 
 - **License:** EXR Converter is now under the EXR Converter Community License 1.0 instead of MIT. It stays free to use for anyone, including studios and commercial VFX and media work. Anyone can fork it; public forks keep the same license and reference this repo. Selling the app, rebranding it, or using the code as AI model training data needs written permission; using AI tools with the code or the app is fine. Versions 0.15.0 and earlier stay MIT.
 - **EULA:** official release binaries now ship `EULA.txt`, which carries the end-user terms camera SDK vendors require. The Windows installer shows it on a license page. **Help → About** has **License…** and **End user license agreement…** buttons.
+
+### Fixed
+
+- **12-bit ProRes 4444 / XQ (oxideav):** long or high-resolution encodes whose `.mov` passes 4 GiB no longer fail with `mdat exceeds 4 GiB` after every frame has been encoded. The writer now switches to a 64-bit `mdat` size and `co64` chunk offsets when the file needs them, as QuickTime does.
 
 ## [0.15.0] - 2026-12-04
 
@@ -1309,7 +1315,8 @@ hardening (QImage/QBuffer; exclude PIL from bundles).
 - Releases: https://github.com/derek-rein/exr-converter/releases
 - Compare tags: `https://github.com/derek-rein/exr-converter/compare/vA.B.C...vX.Y.Z`
 
-[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/derek-rein/exr-converter/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/derek-rein/exr-converter/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/derek-rein/exr-converter/compare/v0.14.4...v0.15.0
 [0.14.4]: https://github.com/derek-rein/exr-converter/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/derek-rein/exr-converter/compare/v0.14.2...v0.14.3
