@@ -705,7 +705,7 @@ and **Delete Preset**. See Presets above.
 |------|----------|
 | **Documentation** | Opens these guides at [vfx.systems/docs/exr-converter](https://vfx.systems/docs/exr-converter) in the system browser. Shortcut: the system Help key (F1 on Windows and Linux, ⌘? on macOS). |
 | **Check for Updates…** | Opens the [EXR Converter download page](https://vfx.systems/exr-converter#download) on vfx.systems in the system browser (no in-app download). |
-| **About EXR Converter** | Title + version header; deps, links to [derekvfx.ca](https://derekvfx.ca) and [vfx.systems](https://vfx.systems), OCIO notes, and license in a scroll area. Buttons show the RED and Blackmagic RAW redistributable notices. |
+| **About EXR Converter** | Title + version header; deps, links to [derekvfx.ca](https://derekvfx.ca) and [vfx.systems](https://vfx.systems), OCIO notes, and license in a scroll area. Buttons show the app's **License** (EXR Converter Community License), the **End user license agreement** for release binaries (`EULA.txt`), and the RED and Blackmagic RAW redistributable notices. |
 | **Version X.Y.Z** | Non-clickable; running app version from `pyproject.toml` (same value as About, `--version`, and EXR `Software` metadata) |
 
 ---

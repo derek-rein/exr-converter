@@ -83,7 +83,7 @@ exr-converter
 | Desktop file | `/usr/share/applications/exr-converter.desktop` |
 | Icon | `/usr/share/icons/hicolor/256x256/apps/exr-converter.png` |
 | Vendor | Medeu Global LLC |
-| License | MIT |
+| License | EXR Converter Community License 1.0 (`LicenseRef-EXR-Converter-Community-1.0`) |
 
 The package requires the usual 64-bit host libraries: `libEGL.so.1`,
 `libGL.so.1`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, `libX11.so.6`,

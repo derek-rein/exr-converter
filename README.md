@@ -15,7 +15,7 @@
   <a href="https://github.com/derek-rein/exr-converter/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/derek-rein/exr-converter?style=for-the-badge"></a>
   <a href="https://github.com/derek-rein/exr-converter/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/derek-rein/exr-converter?style=for-the-badge"></a>
   <a href="https://github.com/derek-rein/exr-converter/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/derek-rein/exr-converter/ci.yml?branch=main&amp;style=for-the-badge&amp;label=CI"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/derek-rein/exr-converter?style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="License: EXR Converter Community" src="https://img.shields.io/badge/license-community%20(no%20AI%20training)-blue?style=for-the-badge"></a>
   <a href="https://github.com/derek-rein/exr-converter/pulls"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge"></a>
 </p>
 
@@ -109,7 +109,7 @@ Targets the [VFX Reference Platform CY2026](https://vfxplatform.com/#reference-p
 
 [![Latest release](https://img.shields.io/github/v/release/derek-rein/exr-converter?label=latest)](https://vfx.systems/exr-converter#download)
 
-**Download EXR Converter at [vfx.systems/exr-converter](https://vfx.systems/exr-converter#download).** It is free and open source (MIT). Sign up for a free vfx.systems account to download, and you'll hear when new versions ship.
+**Download EXR Converter at [vfx.systems/exr-converter](https://vfx.systems/exr-converter#download).** It is free for anyone to use, including studios and commercial work, and the source is public ([license](#license)). Sign up for a free vfx.systems account to download, and you'll hear when new versions ship.
 
 | Platform | Download |
 | --- | --- |
@@ -184,7 +184,7 @@ chmod +x exr_converter-linux-x86_64.AppImage
 
 **Tarball** (studio deploy, `/opt`, `/software`, Rez). Download [exr_converter-linux-x86_64.tar.gz](https://github.com/derek-rein/exr-converter/releases/latest/download/exr_converter-linux-x86_64.tar.gz) from GitHub Releases, extract it, and run `exr-converter` from that folder. The folder does not need to be writable. Settings go to the XDG directories.
 
-**RPM** (IT, RHEL / Rocky). Download [exr_converter-linux-x86_64.rpm](https://github.com/derek-rein/exr-converter/releases/latest/download/exr_converter-linux-x86_64.rpm) from GitHub Releases. It installs to `/opt/exr-converter`, links `/usr/bin/exr-converter`, and adds a desktop file and icon. Vendor is Medeu Global LLC. License is MIT.
+**RPM** (IT, RHEL / Rocky). Download [exr_converter-linux-x86_64.rpm](https://github.com/derek-rein/exr-converter/releases/latest/download/exr_converter-linux-x86_64.rpm) from GitHub Releases. It installs to `/opt/exr-converter`, links `/usr/bin/exr-converter`, and adds a desktop file and icon. Vendor is Medeu Global LLC. License is the [EXR Converter Community License](LICENSE).
 
 </details>
 
@@ -507,7 +507,19 @@ User-facing history is in **[CHANGELOG.md](CHANGELOG.md)** (Keep a Changelog, se
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE). Copyright Medeu Global LLC.
+EXR Converter Community License 1.0. See [`LICENSE`](LICENSE). Copyright Medeu Global LLC.
+
+In short:
+
+- **Free to use** for anyone, including artists, freelancers, and studios doing paid VFX and media work. What you make with it is yours.
+- **Fork and modify** freely, as a person or an organization. Public forks keep this license and reference the upstream repo.
+- **Do not** sell it, rebrand it, or pass it off as your own work without permission.
+- **No AI model training.** Using this code or docs as training data for AI models (training, fine-tuning, distillation, or training datasets) needs written permission. Using AI is fine: anyone may have any AI tool or agent read, edit, index, or run the code and the app, and what you make with the app is yours, including as training data.
+- **Your own risk.** No warranty, and no liability, to the fullest extent the law allows.
+
+Official release binaries also come under [`EULA.txt`](EULA.txt). It adds the end-user terms that camera SDK vendors (RED, Blackmagic RAW) require: share the installers inside your organization, link everyone else to the download page, and do not reverse engineer the vendor libraries. Building and sharing the source yourself, without the vendor SDKs, falls under `LICENSE` alone.
+
+The license is source-available, not OSI open source. Versions 0.15.0 and earlier were released under the MIT License, and copies of those stay MIT.
 
 Adobe TrustMark and ONNX Runtime, both MIT, are credited in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
@@ -519,7 +531,7 @@ macOS release DMGs are signed and notarized under **Medeu Global LLC**. Windows 
 
 ## Third-party SDK notice
 
-EXR Converter's own source is MIT. The optional RED R3D and Blackmagic RAW
+EXR Converter's own source is under the [EXR Converter Community License](LICENSE). The optional RED R3D and Blackmagic RAW
 bridges are **not** part of this repository: their source is proprietary
 (Copyright Medeu Global LLC), written against confidential vendor SDKs, and
 kept in private repos. Public builds without access simply omit R3D/BRAW

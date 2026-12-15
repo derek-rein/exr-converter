@@ -3,7 +3,7 @@ name = "exr_prores"
 version = "0.1.0"
 edition = "2021"
 description = "PyO3 bindings: oxideav-prores 12-bit encode + minimal MOV mux for EXR Converter"
-license = "MIT"
+license = "LicenseRef-EXR-Converter-Community-1.0"
 publish = false
 
 [lib]

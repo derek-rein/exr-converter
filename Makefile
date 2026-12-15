@@ -203,6 +203,9 @@ bundle: resources
 		--include-data-dir=resources/ocio=resources/ocio \
 		--include-data-files=resources/trustmark/encoder_Q.onnx=resources/trustmark/encoder_Q.onnx \
 		--include-data-files=pyproject.toml=pyproject.toml \
+		--include-data-files=LICENSE=LICENSE \
+		--include-data-files=EULA.txt=EULA.txt \
+		--include-data-files=THIRD_PARTY_NOTICES.md=THIRD_PARTY_NOTICES.md \
 		--include-module=ssl \
 		--include-module=exr_prores \
 		$$( { $(PYTHON) scripts/prepare_nuitka_av.py nuitka-flags; $(PYTHON) scripts/camera_raw_plugin.py nuitka-flags; $(PYTHON) scripts/arri_plugin.py nuitka-flags; } | sort -u ) \

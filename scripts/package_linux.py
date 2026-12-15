@@ -24,10 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / "packaging" / "linux" / "exr-converter"
 DESKTOP = ROOT / "packaging" / "linux" / "exr-converter.desktop"
 LICENSE = ROOT / "LICENSE"
+EULA = ROOT / "EULA.txt"
 ICON = ROOT / "resources" / "icons" / "icon.png"
 
 VENDOR = "Medeu Global LLC"
-LICENSE_NAME = "MIT"
+LICENSE_NAME = "LicenseRef-EXR-Converter-Community-1.0"
 OPT_PREFIX = "/opt/exr-converter"
 BINARY_NAME = "exr_converter"
 LAUNCHER_NAME = "exr-converter"
@@ -122,8 +123,9 @@ def stage_tree(dist: Path, stage_root: Path, version: str) -> Path:
     """Return the versioned folder inside ``stage_root``."""
     if not LAUNCHER.is_file():
         raise SystemExit(f"missing launcher {LAUNCHER}")
-    if not LICENSE.is_file():
-        raise SystemExit(f"missing {LICENSE}")
+    for required in (LICENSE, EULA):
+        if not required.is_file():
+            raise SystemExit(f"missing {required}")
     if not ICON.is_file():
         raise SystemExit(f"missing {ICON}")
     folder = stage_root / folder_name(version)
@@ -134,6 +136,7 @@ def stage_tree(dist: Path, stage_root: Path, version: str) -> Path:
     shutil.copyfile(LAUNCHER, launcher_dest)
     launcher_dest.chmod(0o755)
     shutil.copyfile(LICENSE, folder / "LICENSE")
+    shutil.copyfile(EULA, folder / "EULA.txt")
     (folder / "README").write_text(readme_text(version), encoding="utf-8")
     (folder / "package.py").write_text(rez_package_py(version), encoding="utf-8")
     (folder / "exr-converter.desktop").write_text(

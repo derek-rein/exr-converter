@@ -200,7 +200,7 @@ Pull requests that change that script dispatch the Release workflow with
    `player/mode` (`builtin`|`system`|`custom`); Video→EXR uses built-in player window.
 7. **Nuitka** — Release builds strip many Qt modules (WebEngine, Svg, Pdf, …).
    Prefer PySide6-Essentials APIs already used in the tree. Bundle includes
-   `resources/ocio`, `resources/trustmark/encoder_Q.onnx`, and package data for `av`, OIIO, OCIO, fileseq.
+   `LICENSE`, `EULA.txt`, `THIRD_PARTY_NOTICES.md`, `resources/ocio`, `resources/trustmark/encoder_Q.onnx`, and package data for `av`, OIIO, OCIO, fileseq.
    **Check for Updates** opens the GitHub Releases page via
    `QDesktopServices` (system browser) — no in-app HTTPS download. Smoke test
    still checks Python `ssl` is importable in the frozen binary; keep
@@ -210,6 +210,16 @@ Pull requests that change that script dispatch the Release workflow with
    Darwin. Dock must use the bundle `.icns` (`--macos-app-icon`). A Qt PNG
    override becomes `applicationIconImage` and shows sharp square corners while
    running. Windows/Linux still set `:/icon.png`.
+
+## Licensing
+
+Source is under the **EXR Converter Community License** (`LICENSE`, not OSI
+open source; 0.15.0 and earlier were MIT). Official release binaries also ship
+**`EULA.txt`**, the end-user terms RED's SDK agreement (section 1.4) and the
+Blackmagic RAW Developer License require. Keep both in the Nuitka bundle, the
+Windows installer (`LicenseFile=EULA.txt`), and the Linux packages. When a
+vendor SDK or private plugin is added or upgraded, check `EULA.txt` still
+covers its end-user terms. Do not change license terms without the owner.
 
 ## Coding conventions
 

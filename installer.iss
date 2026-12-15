@@ -25,6 +25,8 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ChangesEnvironment=yes
+; Shown on the install wizard's license page; the user must accept it.
+LicenseFile=EULA.txt
 
 [Files]
 Source: "dist\exr_converter\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
